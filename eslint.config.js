@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import prettier from "eslint-config-prettier";
 
 export default [
-  { ignores: ["dist/", "public/", "node_modules/", "coverage/", "playwright-report/", "test-results/"] },
+  { ignores: ["dist/", "public/", "node_modules/", "coverage/", "playwright-report/", "test-results/", "prompt/"] },
   js.configs.recommended,
   {
     files: ["**/*.{js,jsx,mjs}"],

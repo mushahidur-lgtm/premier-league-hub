@@ -31,3 +31,6 @@ premier-league-hub-prompt.md
 .idea/
 .DS_Store
 Thumbs.db
+
+# Personal export of Claude Code prompts (node prompt/export-prompts.mjs); never published
+prompt/

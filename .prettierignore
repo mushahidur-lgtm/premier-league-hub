@@ -3,3 +3,4 @@ public/data/
 package-lock.json
 premier-league-hub-prompt.md
 tests/e2e/fixtures/
+prompt/
