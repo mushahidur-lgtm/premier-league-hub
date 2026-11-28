@@ -422,7 +422,7 @@ export function ClubGrid({ clubs, meta = null, detailed = false }) {
             <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-sm" style={{ background: c.colors.primary }} />
             <Crest espnId={c.espnId} size={28} />
             <span className="flex min-w-0 flex-col">
-              <span className="truncate">{c.shortName}</span>
+              <span className="leading-tight">{c.shortName}</span>
               {meta?.(c)}
             </span>
           </a>

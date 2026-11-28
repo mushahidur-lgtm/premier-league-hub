@@ -828,8 +828,8 @@ push-at-end-of-phase rule).
 - [x] C. Matchday (`#/matches`) and match centre
 - [x] D. Fantasy: dashboard, squad builder, transfer planner, fixture difficulty, insights
 - [x] E. Player profile, charts and comparison
-- [ ] F. Responsive pass at 1440, 1280, 768, 375
-- [ ] G. Playwright and accessibility
+- [x] F. Responsive pass at 1440, 1280, 768, 375
+- [x] G. Playwright and accessibility
 - [ ] H. README, screenshots, final QA
 
 ### Prompt corrections (v3)

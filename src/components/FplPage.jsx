@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Repeat } from "lucide-react";
 import { CLUBS } from "../config/clubs.js";
 import { useSource } from "../lib/data.js";
@@ -464,7 +464,7 @@ function Dashboard({ fpl, saved, viewHref, compact }) {
                 {deadline && deadline.getTime() > Date.now() && <Countdown to={deadline} />}
               </div>
             )}
-            <dl className="flex gap-8">
+            <dl className={`gap-8 ${compact ? "hidden sm:flex" : "flex"}`}>
               <div className="flex flex-col-reverse">
                 <dt className="text-sm text-muted">Players listed</dt>
                 <dd className="num text-3xl font-bold">{fpl.players.length}</dd>
@@ -484,7 +484,7 @@ function Dashboard({ fpl, saved, viewHref, compact }) {
               )}
             </dl>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className={`flex-wrap gap-2 ${compact ? "hidden sm:flex" : "flex"}`}>
             <a href={viewHref("squad")} className={`${link} bg-accent text-accent-ink`}>
               Plan my squad and transfers
             </a>
@@ -517,10 +517,21 @@ export default function FplPage({ route }) {
   const viewHref = (view) => toHash({ ...route, view });
   const title = VIEWS.find(([k]) => k === route.view)?.[1] ?? "Players";
   const planner = useSquad(state.data);
+  const tabs = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    const strip = tabs.current;
+    const current = strip?.querySelector("[aria-current]");
+    if (!strip || !current) return;
+    const box = current.getBoundingClientRect();
+    const view = strip.getBoundingClientRect();
+    if (box.left < view.left || box.right > view.right)
+      strip.scrollLeft += box.left - view.left - (view.width - box.width) / 2;
+  }, [route.view]);
   return (
     <div className="space-y-6">
       <Dashboard fpl={state.data} saved={planner.saved} viewHref={viewHref} compact={route.view !== "players"} />
       <nav
+        ref={tabs}
         aria-label="Fantasy Premier League views"
         className="-mx-4 flex overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
       >

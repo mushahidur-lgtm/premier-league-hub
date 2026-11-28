@@ -90,7 +90,10 @@ function ClubList({ slugs }) {
 }
 
 function Week({ league, gameweek, onPick }) {
-  const [filter, setFilter] = useState("all");
+  // The filter starts again on another gameweek; the page itself stays mounted so focus stays put.
+  const [chosen, setChosen] = useState({ gameweek, filter: "all" });
+  const filter = chosen.gameweek === gameweek ? chosen.filter : "all";
+  const setFilter = (next) => setChosen({ gameweek, filter: next });
   const { days, scores, dated, undated } = useGameweekMatches(league, gameweek, { poll: true });
   const now = Date.now();
   const counts = filterCounts(dated, now);
@@ -179,8 +182,7 @@ export default function MatchdayPage({ route }) {
   const pick = (gw) => {
     window.location.hash = toHash({ name: "matches", gw });
   };
-  if (gameweeks?.length && gameweek != null)
-    return <Week key={gameweek} league={league.data} gameweek={gameweek} onPick={pick} />;
+  if (gameweeks?.length && gameweek != null) return <Week league={league.data} gameweek={gameweek} onPick={pick} />;
   return (
     <div className="space-y-6">
       <h1 className="page-title">Matches</h1>

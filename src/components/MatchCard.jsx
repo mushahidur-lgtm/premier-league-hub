@@ -136,12 +136,21 @@ export function MatchCard({ m, now = Date.now() }) {
         ))}
       </div>
       {group === "upcoming" && phase === "upcoming" && (
-        <p className="mt-1 text-muted">
+        <p className="mt-1 hidden text-muted sm:block">
           <Countdown to={m.date} />
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 border-t border-line pt-1">
-        <span className="min-w-0 truncate text-sm text-muted">{m.venue ?? ""}</span>
+        {group === "upcoming" && phase === "upcoming" && (
+          <span className="text-muted sm:hidden">
+            <Countdown to={m.date} />
+          </span>
+        )}
+        <span
+          className={`min-w-0 text-sm text-muted ${group === "upcoming" && phase === "upcoming" ? "hidden sm:inline" : ""}`}
+        >
+          {m.venue ?? ""}
+        </span>
         {m.id ? (
           <a
             href={toHash({ name: "match", eventId: m.id })}

@@ -23,10 +23,25 @@ export const axeClean = async (page) => {
 export const noOverflow = async (page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-/** Every <img> that has finished loading drew something. */
+/**
+ * Every image on the page can be loaded and decoded. Lazy images are made eager first: under the fixed test
+ * clock they are not reliably requested, and one not yet requested looks the same as a broken one.
+ */
 export const noBrokenImages = async (page) =>
   expect(
-    await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src)),
+    await page.evaluate(async () => {
+      const images = [...document.images];
+      for (const i of images) i.loading = "eager";
+      const results = await Promise.all(
+        images.map((i) =>
+          i.decode().then(
+            () => null,
+            () => (i.isConnected ? i.src : null),
+          ),
+        ),
+      );
+      return results.filter(Boolean);
+    }),
   ).toEqual([]);
 
 const watched = new WeakMap();
@@ -50,5 +65,5 @@ export async function watch(page) {
 /** Call from afterEach. A test that provokes errors on purpose annotates itself "expects-console-errors". */
 export function expectNoProblems(page, info) {
   if (info.annotations.some((a) => a.type === "expects-console-errors")) return;
-  expect(watched.get(page)).toEqual([]);
+  expect(watched.get(page) ?? []).toEqual([]); // nothing watched when the test was skipped
 }
