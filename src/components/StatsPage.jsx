@@ -15,7 +15,7 @@ import {
 } from "../lib/stats.js";
 import { titleFor } from "../lib/titles.js";
 import { BarChart, LineChart, SeriesKey } from "./charts.jsx";
-import { Stat } from "./PlayerPage.jsx";
+import { Stat } from "./Stat.jsx";
 import { Crest, FreshnessLine, Section, useTitle } from "./ui.jsx";
 
 const VIEWS = [
@@ -644,7 +644,7 @@ export default function StatsPage({ route, myClub }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-4xl font-bold">Statistics</h1>
+        <h1 className="page-title">Statistics</h1>
         <p className="mt-1 text-muted">Competition: Premier League. Cups and European matches aren’t in this data.</p>
       </div>
       <nav aria-label="Statistics views" className="flex flex-wrap gap-1 border-b border-line">

@@ -47,7 +47,7 @@ export default function SearchPage({ query }) {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-display text-4xl font-bold">Search</h1>
+      <h1 className="page-title">Search</h1>
       <form role="search" onSubmit={(e) => e.preventDefault()} className="max-w-xl">
         <label htmlFor="q" className="mb-1 block font-semibold">
           Clubs, players and stories

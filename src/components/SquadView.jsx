@@ -47,7 +47,7 @@ import {
   useReported,
 } from "./FplShared.jsx";
 import { NamePlate, Pitch, Shirt } from "./Pitch.jsx";
-import { Stat } from "./PlayerPage.jsx";
+import { Stat } from "./Stat.jsx";
 import { btn, btnAccent } from "./ui.jsx";
 
 /** Where empty places are drawn on the pitch before the squad is full: a 4-4-2, the rest on the bench. */

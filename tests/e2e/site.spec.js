@@ -132,7 +132,7 @@ test("player profile: bio, availability, season figures, recent matches", async 
   await expect(profile.getByText("No photo from ESPN")).toBeVisible();
 
   const season = page.locator("section[aria-labelledby=season-heading]");
-  await expect(season.getByText("Appearances")).toBeVisible();
+  await expect(season.getByText("Appearances", { exact: true })).toBeVisible();
   await expect(season.getByText(/^Minutes: Fantasy Premier League/)).toBeVisible();
   await expect(season.getByText(/it is not a zero/)).toBeVisible();
 

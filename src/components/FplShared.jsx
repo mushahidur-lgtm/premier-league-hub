@@ -4,7 +4,7 @@ import { fmtDay, timeAgo } from "../lib/format.js";
 import { isAbsenceReport } from "../lib/injuries.js";
 import { findPlayers, fmtPrice, parsePrice, SORTS, STATUS_NAMES } from "../lib/fpl.js";
 import { toHash } from "../lib/route.js";
-import { Stat } from "./PlayerPage.jsx";
+import { Stat } from "./Stat.jsx";
 import { Crest } from "./ui.jsx";
 
 /**

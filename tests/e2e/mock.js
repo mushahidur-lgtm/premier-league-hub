@@ -44,6 +44,9 @@ export async function mockAll(page, { fail } = {}) {
       }
       const athlete = /\/athletes\/(\d+)(\/gamelog)?$/.exec(url);
       if (athlete) {
+        // The second compared player has a match log with nothing in it (no appearances recorded).
+        if (athlete[1] === RECORDED.otherPlayerId && athlete[2])
+          return route.fulfill(json('{"names":[],"events":{},"seasonTypes":[]}'));
         if (athlete[1] !== RECORDED.playerId) return route.fulfill(json("{}", 404));
         return route.fulfill(json(load(athlete[2] ? "gamelog.json" : "athlete.json")));
       }

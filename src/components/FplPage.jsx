@@ -44,7 +44,7 @@ import {
   SortSelect,
   useReported,
 } from "./FplShared.jsx";
-import { Stat } from "./PlayerPage.jsx";
+import { Stat } from "./Stat.jsx";
 import SquadView from "./SquadView.jsx";
 import { Board, Countdown, FreshnessLine, Section, useStories, useTitle } from "./ui.jsx";
 
