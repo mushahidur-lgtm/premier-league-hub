@@ -41,13 +41,15 @@ Before every commit: `npm run lint && npm run typecheck && npm test && npm run b
 
 ## Conventions
 
-- Hash routing (`#/`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/fpl?view=&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=`),
+- Hash routing (`#/`, `#/matches?gw=`, `#/table`, `#/clubs`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/fpl?view=players|squad|assistant|fixtures|insights|compare&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=`),
   parsed in `src/lib/route.js`.
 - Vite `base` comes from `BASE` in `src/config/site.js` (change it if the project is renamed).
 - Everything club-specific lives in `src/config/clubs.js` (ESPN id, slug, short name, colours, feeds). Nothing else in
   `src/` may mention a specific club.
 - Pure logic in `src/lib` (unit-tested); components in `src/components`; routes lazy-loaded except home.
 - Every data section has loading, empty, stale and error states, and shows its source and fetch time.
+- Two signature elements only: `.board` (`Board` in `ui.jsx`, scoreboards and page headers) and the pitch
+  (`Pitch.jsx`). The Fantasy planner is saved in `localStorage` and checked by `lib/squad.js` against FPL's rules.
 - Accessibility: WCAG AA contrast (also for club accent colours), 44 px touch targets, visible focus, skip link, correct
   `lang` and per-route titles. Mobile first at 375 px, no horizontal overflow.
 - Reuse Arsenal Hub code: clone it to a temp folder **outside** this repo and copy team-agnostic modules and their

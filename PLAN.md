@@ -830,7 +830,22 @@ push-at-end-of-phase rule).
 - [x] E. Player profile, charts and comparison
 - [x] F. Responsive pass at 1440, 1280, 768, 375
 - [x] G. Playwright and accessibility
-- [ ] H. README, screenshots, final QA
+- [x] H. README, screenshots, final QA
+
+### v3 outcome
+
+Done: matchday page and rebuilt match centre; Fantasy planner, transfers, fixture difficulty and insights; player
+profiles with charts and a Fantasy panel; richer comparison; new navigation, Table and Clubs pages; responsive and
+accessibility spec. Not pushed or deployed: waiting for the owner's approval.
+
+Outstanding:
+
+- Per-match minutes (and so a minutes trend) aren't available from the sources used.
+- Live states are tested with altered recordings only; no match was in play during this work.
+- The planner doesn't model FPL's free-transfer count, points hits, chips or bench order.
+- The squad is per browser: no sync, export or import.
+- A carried-over older `fpl.json` lacks the formation limits; the planner then says it is unavailable.
+- Phase 12 (personalisation), `noImplicitAny`, deferred majors and v1 open issues as before.
 
 ### Prompt corrections (v3)
 

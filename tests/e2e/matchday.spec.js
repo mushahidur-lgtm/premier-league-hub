@@ -26,7 +26,7 @@ test("matchday: opens on FPL's gameweek and moves between gameweeks with the add
   await expect(page).toHaveURL(/gw=11$/);
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Gameweek 10" })).toBeVisible();
-  await page.getByRole("button", { name: "Current gameweek" }).click();
+  await page.getByRole("button", { name: "Go to Gameweek 11" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Gameweek 11" })).toBeVisible();
 
   // A number FPL doesn't list falls back to the gameweek it would open on.

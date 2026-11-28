@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { dateRange, groupMatches, needsPolling } from "../lib/matchday.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clubBySlug } from "../config/clubs.js";
@@ -95,6 +95,15 @@ export function useGameweekMatches(league, gameweek, { poll = false } = {}) {
   const scores = useSource(days.length ? `scoreboards:${days.join(",")}` : null);
   const espn = useMemo(() => (scores.data ? [...scores.data.results, ...scores.data.fixtures] : []), [scores.data]);
   const { dated, undated } = useMemo(() => gameweekMatches(fixtures, gameweek, espn), [fixtures, gameweek, espn]);
+  // Polling depends on the clock, so look again every minute: a match page left open starts updating at
+  // kick-off without anything else changing.
+  const [, setTick] = useState(0);
+  const waiting = poll && dated.some((m) => m.source !== "fpl" && m.state !== "post" && !m.postponed);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), LIVE_POLL_MS);
+    return () => clearInterval(id);
+  }, [waiting]);
   useLivePoll(scores.reload, poll && needsPolling(dated, Date.now()), LIVE_POLL_MS);
   return { days, scores, dated, undated };
 }
@@ -130,7 +139,7 @@ export function GameweekSources({ league, days, scores, dated, counts }) {
  */
 export function MatchdaySummary({ league }) {
   const gameweek = defaultGameweek(league.data?.gameweeks ?? null);
-  const { dated, scores } = useGameweekMatches(league.data, gameweek);
+  const { dated, scores } = useGameweekMatches(league.data, gameweek, { poll: true });
   if (!league.data && league.status !== "error") return <Skeleton label="Loading the gameweek…" heading />;
   if (gameweek == null || !dated.length) return null;
   const now = Date.now();

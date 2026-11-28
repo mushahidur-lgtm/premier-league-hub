@@ -1,8 +1,9 @@
 # Premier League Hub
 
-An unofficial fan site for all 20 Premier League clubs: live table, fixtures and results in your timezone, club pages,
-squads with injury reports, a match centre, news with source credibility, a transfer and contract feed, search, and a
-"my club" theme. Successor to [Arsenal Hub](https://github.com/mushahidur-lgtm/arsenal-hub).
+An unofficial fan site for all 20 Premier League clubs: a matchday page and match centre, live table, fixtures and
+results in your timezone, club pages, squads with injury reports, player profiles and comparison, a Fantasy squad
+planner, statistics, news with source credibility, search, and a "my club" theme. Successor to
+[Arsenal Hub](https://github.com/mushahidur-lgtm/arsenal-hub).
 
 Live: **https://mushahidur.gitlab.io/premier-league-hub/** · Source: [GitLab](https://gitlab.com/mushahidur/premier-league-hub)
 (main) and a [GitHub mirror](https://github.com/mushahidur-lgtm/premier-league-hub).
@@ -12,24 +13,38 @@ Live: **https://mushahidur.gitlab.io/premier-league-hub/** · Source: [GitLab](h
 Taken by Playwright from the production build (`npm run screenshots`) with the recorded e2e fixtures. Club crests are
 live from ESPN's CDN. The injury story in the squad shot is the made-up fixture story the e2e tests use for rule 3.
 
-| League home (desktop)                                         | League home (375 px)                                            |
-| ------------------------------------------------------------- | --------------------------------------------------------------- |
-| ![League home](docs/screenshots/home.png)                     | ![League home on a phone](docs/screenshots/home-mobile.png)     |
-| **Club page**                                                 | **Squad: a "reported injured" note from the news**              |
-| ![Club page](docs/screenshots/club.png)                       | ![Squad with an injury note](docs/screenshots/squad-injury.png) |
-| **Transfers and contracts (home)**                            | **Match centre**                                                |
-| ![Transfer feed](docs/screenshots/transfers.png)              | ![Match centre](docs/screenshots/match.png)                     |
-| **Fixtures by gameweek, with filters**                        | **Top scorers and assists**                                     |
-| ![Gameweek fixtures](docs/screenshots/gameweek.png)           | ![Leaders](docs/screenshots/leaders.png)                        |
-| **Player profile**                                            | **Compare two players**                                         |
-| ![Player profile](docs/screenshots/player.png)                | ![Player comparison](docs/screenshots/compare.png)              |
-| **Statistics: teams**                                         | **Statistics: position by gameweek**                            |
-| ![Team statistics](docs/screenshots/stats-teams.png)          | ![Position by gameweek](docs/screenshots/stats-progression.png) |
-| **FPL transfer assistant**                                    |                                                                 |
-| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png) |                                                                 |
+| League home                                                   | League home at 375 px                                                         |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![League home](docs/screenshots/home.png)                     | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
+| **Matchday**                                                  | **Match centre**                                                              |
+| ![Matchday](docs/screenshots/matchday.png)                    | ![Match centre](docs/screenshots/match.png)                                   |
+| **Line-ups on the pitch**                                     | **Club page**                                                                 |
+| ![Line-ups on the pitch](docs/screenshots/lineups.png)        | ![Club page](docs/screenshots/club.png)                                       |
+| **Fantasy squad planner**                                     | **Fixture difficulty**                                                        |
+| ![Fantasy squad planner](docs/screenshots/fpl-squad.png)      | ![Fixture difficulty](docs/screenshots/fpl-fixtures.png)                      |
+| **Player profile**                                            | **Compare two players**                                                       |
+| ![Player profile](docs/screenshots/player.png)                | ![Compare two players](docs/screenshots/compare.png)                          |
+| **FPL transfer assistant**                                    | **Squad with an injury note from the news**                                   |
+| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png) | ![Squad with an injury note from the news](docs/screenshots/squad-injury.png) |
+| **Fixtures by gameweek**                                      | **Top scorers and assists**                                                   |
+| ![Fixtures by gameweek](docs/screenshots/gameweek.png)        | ![Top scorers and assists](docs/screenshots/leaders.png)                      |
+| **Team statistics**                                           | **Position by gameweek**                                                      |
+| ![Team statistics](docs/screenshots/stats-teams.png)          | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
+| **Transfers and contracts**                                   | **Position by gameweek on a phone**                                           |
+| ![Transfers and contracts](docs/screenshots/transfers.png)    | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
 
 ## What's on it
 
+**Navigation:** one strip under the header at every width: Home, Matches, Table, Clubs, Players, Statistics, Fantasy
+(it scrolls sideways on a phone). Search, "my club", theme and refresh sit above it.
+
+- **Matchday** (`#/matches?gw=`): one FPL gameweek, live matches first. The header gives the dates, how many matches
+  are completed, live and upcoming, and previous / next. Cards show scorers and red cards (from ESPN's scoreboard, no
+  extra requests), kick-off in your timezone with a countdown, and a link to the match centre. Postponed matches, and
+  clubs with a blank or double gameweek, are listed. While a match is in play or about to start the scoreboard is
+  fetched again every minute.
+- **Table** (`#/table`) and **Clubs** (`#/clubs`): the full table with goals and form, and all 20 clubs with their
+  position.
 - **League home** (`#/`): table with qualification and relegation zones and each club's last five results; fixtures
   and results by gameweek (any of the 38, live / upcoming / completed filters, times in the viewer's timezone, live
   scores from ESPN); top scorers and assists; key fixtures (upcoming top-six and bottom-four meetings by the current
@@ -37,21 +52,20 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   and how old it is.
 - **Club pages** (`#/club/<slug>`): next match with countdown, last result, table position, gaps and form, club news
   with outlet credibility, squad with availability, fixtures and results.
-- **Match centre** (`#/match/<event-id>`): score; goals (with assists), cards and substitutions by team; a
-  timeline of ESPN's commentary (key events, or every shot, corner and foul on request); possession, shots and shots
-  on target compared, with the full stats table; line-ups on a formation pitch (one formation per team, as ESPN
-  lists it: ESPN publishes no formation changes); the clubs' last meetings in any competition, linked; and related
-  stories from this site's feeds. A match in play is labelled **Live** and fetched from ESPN again every minute
-  while the tab is visible; head-to-head is marked as past results and news with its pipeline time.
+- **Match centre** (`#/match/<event-id>`): a scoreboard with scorers; jump buttons to each section; goals, cards and
+  substitutions on each team's side of the minute; team statistics as comparisons (a figure ESPN doesn't publish is
+  left out, never zero); line-ups on a pitch with names linked to player profiles (one formation per team, as ESPN
+  lists it) and substitutes; ESPN's commentary (key events, or everything); head-to-head; related news. A match in
+  play is labelled **LIVE** and fetched again every minute while the tab is visible.
 - **My club**: stored in `localStorage`; the home page leads with its position, gaps, form and next or live match,
   and the UI takes its colour as an accent, darkened until it passes WCAG AA.
-- **Player profiles** (`#/player/<espn-id>`): photo when ESPN has one, club, position, shirt number, nationality and
-  age; availability (ESPN's list plus any recent injury report from the news); this season's league figures
-  (appearances, minutes, goals, assists, shots, fouls, offsides, cards; saves and goals conceded for goalkeepers;
-  goals and assists per 90); the last ten league matches, linked to the match centre. Reached from squads, leaders
-  and search.
-- **Compare players** (`#/compare?a=<id>&b=<id>`): any two players in the current squads, same season and source,
-  side by side, with the better figure in bold.
+- **Player profiles** (`#/player/<espn-id>`): ESPN's photo when it has one (initials otherwise), club, position,
+  shirt number, nationality, age and height; availability (ESPN plus recent injury reports); season cards by position
+  (goalkeepers get saves and shots faced); charts of goals, assists, shots and shots on target over the last ten
+  league appearances; the match log, with goal involvements marked; and a Fantasy panel where the player is matched to
+  FPL with confidence. ESPN's match log has no minutes, so per-match minutes show "–" and aren't charted.
+- **Compare players** (`#/compare?a=<id>&b=<id>`): any two current players (same position suggested first), season
+  totals and per-90 figures with bars from a common baseline, availability, the last five matches and FPL value.
 - **Statistics** (`#/stats`), Premier League only, every filter kept in the address:
   - _Teams_: any of 17 season statistics (goals, possession, shots, xG and xGA per match, pass accuracy, clean sheets,
     cards…) across the clubs as a bar chart with a table view, per match or season total, this season or last;
@@ -61,6 +75,13 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   - _Points and position_: each club's place or points after every gameweek, up to four clubs at once.
 - **Fantasy Premier League** (`#/fpl`), the fantasy game's own figures, kept apart from the ESPN data and labelled
   as FPL's; every filter is kept in the address:
+  - _My squad_: a planner on a pitch. 15 players (2 goalkeepers, 5 defenders, 5 midfielders, 3 forwards), a starting XI
+    and four substitutes, captain and vice-captain, FPL's formation limits, budget and three-per-club rule, with what
+    is still wrong spelled out. Transfers show before and after and use FPL's selling price. Saved in this browser only
+    (`localStorage`); it never connects to an FPL account.
+  - _Fixtures_: every club's next five gameweeks with FPL's difficulty (number, home or away), blanks and doubles.
+  - _Insights_: best by position, value, improving form, minutes, favourable fixtures and availability concerns, each
+    with how it is worked out. Statistics, not predictions.
   - _Players_: price, ownership, total points, form, share of minutes and the next 1, 3 or 5 gameweeks' fixtures
     with FPL's difficulty (1–5, the number always shown; blank and double gameweeks as FPL has them), by position,
     club and price, sortable.
@@ -192,6 +213,11 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 2 
 
 ## Architecture decisions
 
+- **Two loud elements.** A charcoal scoreboard slab (`.board` in `index.css`, the same in both themes, re-pointing the
+  colour tokens so anything inside stays AA) and the turf pitch (`components/Pitch.jsx`, used by line-ups and the
+  squad planner). Everything else stays flat.
+- **Fantasy rules come from FPL.** `lib/squad.js` checks a squad against the settings in `fpl.json`; if any rule is
+  missing, no squad is ever called valid.
 - **Hash routing** (`#/`, `#/club/<slug>`, `#/match/<id>`, `#/search?q=`), parsed in `src/lib/route.js`, so any route
   survives a refresh on GitLab Pages without a 404 fallback. Every route but home is lazy-loaded; the main chunk is
   about 73 KB gzipped (budget 150 KB).

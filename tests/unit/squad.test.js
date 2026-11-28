@@ -5,9 +5,11 @@ import { availabilityConcerns, bestValue, clubRuns, improvingForm } from "../../
 import {
   addPlayer,
   blockedReason,
+  canPromote,
   checkSquad,
   emptySquad,
   formationOf,
+  promote,
   parseSavedSquad,
   removePlayer,
   setArmband,
@@ -140,6 +142,15 @@ describe("squad rules", () => {
     expect(next.picks.find((p) => p.id === out.id).start).toBe(false);
     expect(next.captain).toBeNull();
     expect(checkSquad(next, fpl).valid).toBe(false);
+  });
+
+  it("lets a substitute fill a free place in the XI, and only then", () => {
+    const s = full();
+    const sub = s.picks.find((p) => !p.start && p.pos !== "GKP");
+    expect(canPromote(s, sub.id, fpl)).toBe(false);
+    const starter = s.picks.find((p) => p.start && p.pos === sub.pos);
+    const short = { ...s, picks: s.picks.map((p) => (p.id === starter.id ? { ...p, start: false } : p)) };
+    expect(promote(short, sub.id, fpl).picks.find((p) => p.id === sub.id).start).toBe(true);
   });
 
   it("never makes one player both captain and vice-captain, nor a substitute either", () => {

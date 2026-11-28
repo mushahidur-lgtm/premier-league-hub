@@ -21,8 +21,10 @@ import {
 import {
   addPlayer,
   blockedReason,
+  canPromote,
   checkSquad,
   formationOf,
+  promote,
   removePlayer,
   sellsFor,
   setArmband,
@@ -293,6 +295,11 @@ function Actions({ fpl, squad, id, onChange, onTransfer, onClose }) {
               {squad.vice === id ? "Vice-captain ✓" : "Make vice-captain"}
             </button>
           </>
+        )}
+        {canPromote(squad, id, fpl) && (
+          <button type="button" className={btn} onClick={() => onChange(promote(squad, id, fpl))}>
+            Move into the XI
+          </button>
         )}
         {player && (
           <button type="button" className={btnAccent} onClick={() => onTransfer(id)}>

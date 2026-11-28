@@ -235,6 +235,24 @@ export function swap(
   return { ...squad, picks, captain: starting(squad.captain), vice: starting(squad.vice) };
 }
 
+/** Can this substitute simply join an XI that has a place free? */
+export function canPromote(/** @type {Squad} */ squad, /** @type {number} */ id, /** @type {Fpl} */ fpl) {
+  const rules = squadRules(fpl);
+  const me = squad.picks.find((p) => p.id === id);
+  if (!rules || !me || me.start) return false;
+  return canStart(
+    squad.picks.filter((p) => p.start),
+    me.pos,
+    rules,
+  );
+}
+
+/** Moves a substitute into a free place in the XI. */
+export function promote(/** @type {Squad} */ squad, /** @type {number} */ id, /** @type {Fpl} */ fpl) {
+  if (!canPromote(squad, id, fpl)) return squad;
+  return { ...squad, picks: squad.picks.map((p) => (p.id === id ? { ...p, start: true } : p)) };
+}
+
 /** Captain or vice-captain: starters only, and never the same player (choosing the other one swaps them). */
 export function setArmband(
   /** @type {Squad} */ squad,

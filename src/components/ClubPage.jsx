@@ -11,7 +11,7 @@ import { gapsLine, tableGaps } from "../lib/standings.js";
 import { toHash } from "../lib/route.js";
 import { useMyClub } from "../lib/storage.js";
 import { FormStrip, LeagueTable, MatchRow, MatchStrip, ReportNote, StoryList } from "./blocks.jsx";
-import { btn, btnAccent, Crest, Section, useStories } from "./ui.jsx";
+import { Board, btn, btnAccent, Crest, Section, useStories } from "./ui.jsx";
 
 function Standing({ club, standings, schedule }) {
   return (
@@ -169,11 +169,11 @@ export default function ClubPage({ club }) {
 
   return (
     <div className="space-y-10">
-      <header className="relative overflow-hidden rounded-lg border border-line bg-surface">
+      <Board as="header" className="relative overflow-hidden rounded-lg">
         <div aria-hidden="true" className="kit-stripe h-2" />
         <div className="flex flex-wrap items-center gap-4 p-4">
           <Crest espnId={club.espnId} size={64} />
-          <h1 className="mr-auto font-display text-4xl leading-none font-bold sm:text-5xl">{club.name}</h1>
+          <h1 className="page-title mr-auto">{club.name}</h1>
           <button
             type="button"
             aria-pressed={isMine}
@@ -184,7 +184,7 @@ export default function ClubPage({ club }) {
             {isMine ? "My club" : "Make this my club"}
           </button>
         </div>
-      </header>
+      </Board>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <Section id="next-heading" title="Matches" state={schedule} empty="No fixtures or results published yet.">

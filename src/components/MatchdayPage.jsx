@@ -51,7 +51,7 @@ function Header({ league, gameweek, groups, dated, onPick }) {
               onClick={() => onPick(standard)}
               className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-accent underline underline-offset-2"
             >
-              Current gameweek
+              Go to Gameweek {standard}
             </button>
           )}
         </div>

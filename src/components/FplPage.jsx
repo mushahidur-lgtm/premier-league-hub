@@ -453,6 +453,11 @@ function Dashboard({ fpl, saved, viewHref, compact }) {
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
             {gw && (
               <div>
+                {fpl.current && (
+                  <p className="text-sm text-muted">
+                    Gameweek {fpl.current.id} {fpl.current.finished ? "is finished" : "is the current one"}
+                  </p>
+                )}
                 <p>
                   Next: <strong>Gameweek {gw.id} (FPL)</strong>
                 </p>

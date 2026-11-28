@@ -3,6 +3,7 @@
 // thing fetched live (from ESPN's CDN), so the pictures show real crests.
 import { test } from "@playwright/test";
 import { mockAll, RECORDED } from "./mock.js";
+import { sampleSquad } from "./seed-squad.js";
 import { CLUBS } from "../../src/config/clubs.js";
 
 const OUT = "docs/screenshots";
@@ -82,7 +83,7 @@ test("desktop pages", async ({ page }, info) => {
   await page.screenshot({ path: `${OUT}/stats-progression.png` });
 
   await page.goto(`./#/match/${RECORDED.eventId}`);
-  await page.getByRole("heading", { name: "Timeline" }).waitFor();
+  await page.getByRole("heading", { name: "Commentary", exact: true }).waitFor();
   await settleFull(page);
   await page.screenshot({ path: `${OUT}/match.png`, fullPage: true });
 
@@ -97,6 +98,27 @@ test("desktop pages", async ({ page }, info) => {
   await page.getByRole("table", { name: /Possible replacements for/ }).waitFor();
   await settleFull(page);
   await page.screenshot({ path: `${OUT}/fpl-assistant.png`, fullPage: true });
+
+  // Matchday with a played gameweek, the squad planner and the line-ups.
+  await page.goto("./#/matches?gw=10");
+  await page.getByRole("article", { name: "Arsenal v Hull" }).waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/matchday.png` });
+
+  await page.goto(`./#/match/${RECORDED.eventId}`);
+  await page.locator("section[aria-labelledby=lineups-heading]").screenshot({ path: `${OUT}/lineups.png` });
+
+  const squad = sampleSquad();
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), squad);
+  await page.goto("./#/fpl?view=squad");
+  await page.getByText("Valid squad under FPL’s rules.").waitFor();
+  await settle(page);
+  await page.getByRole("group", { name: /^Starting XI/ }).evaluate((el) => el.scrollIntoView());
+  await page.screenshot({ path: `${OUT}/fpl-squad.png` });
+  await page.goto("./#/fpl?view=fixtures");
+  await page.getByRole("table", { name: /Fixture difficulty by club/ }).evaluate((el) => el.scrollIntoView());
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/fpl-fixtures.png` });
 });
 
 test("mobile home", async ({ page }, info) => {
