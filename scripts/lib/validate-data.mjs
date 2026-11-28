@@ -278,6 +278,11 @@ export function validateFpl(fpl, { clubSlugs }) {
   const r = fpl.rules;
   if (!isObj(r) || !["squadSize", "perClub", "budget"].every((k) => intOrNull(r[k])) || !numOrNull(r.sellOnFee))
     p.push("rules malformed");
+  else if (
+    !intOrNull(r.squadPlay ?? null) ||
+    !Object.values(r.playLimits ?? {}).every((v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger))
+  )
+    p.push("rules malformed");
   const gw = (/** @type {any} */ g) =>
     g === null || (isObj(g) && Number.isInteger(g.id) && (g.deadline === null || isIso(g.deadline)));
   if (!isObj(fpl.gameweeks) || !gw(fpl.gameweeks.current) || !gw(fpl.gameweeks.next)) p.push("gameweeks malformed");

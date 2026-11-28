@@ -32,9 +32,15 @@ export function titleFor(route, ctx = {}) {
     case "fpl":
       return route.view === "assistant"
         ? `Transfer assistant · Fantasy Premier League · ${SITE_NAME}`
-        : route.view === "compare"
-          ? `Compare FPL players · ${SITE_NAME}`
-          : `Fantasy Premier League · ${SITE_NAME}`;
+        : route.view === "squad"
+          ? `My squad planner · Fantasy Premier League · ${SITE_NAME}`
+          : route.view === "fixtures"
+            ? `Fixture difficulty · Fantasy Premier League · ${SITE_NAME}`
+            : route.view === "insights"
+              ? `Player insights · Fantasy Premier League · ${SITE_NAME}`
+              : route.view === "compare"
+                ? `Compare FPL players · ${SITE_NAME}`
+                : `Fantasy Premier League · ${SITE_NAME}`;
     case "search":
       return route.query ? `Search: ${route.query} · ${SITE_NAME}` : `Search · ${SITE_NAME}`;
     default:

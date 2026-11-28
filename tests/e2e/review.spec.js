@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { test } from "@playwright/test";
 import { mockAll, RECORDED } from "./mock.js";
+import { sampleSquad } from "./seed-squad.js";
 
 const NAME = process.env.REVIEW;
 const SIZES = [
@@ -20,6 +21,8 @@ const ROUTES = {
   "fpl-players": "#/fpl",
   "fpl-assistant": "#/fpl?view=assistant&out=1&bank=15",
   "fpl-squad": "#/fpl?view=squad",
+  "fpl-fixtures": "#/fpl?view=fixtures",
+  "fpl-insights": "#/fpl?view=insights",
   player: `#/player/${RECORDED.playerId}`,
   compare: `#/compare?a=${RECORDED.playerId}&b=${RECORDED.otherPlayerId}`,
   stats: "#/stats",
@@ -32,6 +35,8 @@ for (const [width, height] of SIZES) {
   test(`review shots at ${width}`, async ({ page }) => {
     test.setTimeout(180_000);
     await mockAll(page);
+    // A filled planner, so the squad view is shown as a visitor with a squad sees it.
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), sampleSquad());
     await page.route(/espncdn\.com/, (route) => route.continue());
     await page.setViewportSize({ width, height });
     for (const [name, hash] of Object.entries(ROUTES)) {

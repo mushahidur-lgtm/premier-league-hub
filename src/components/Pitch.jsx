@@ -33,7 +33,7 @@ export function Pitch({ label, rows, className = "" }) {
   return (
     <div role="group" aria-label={label} className={`pitch relative overflow-hidden rounded-lg ${className}`}>
       <Lines />
-      <div className="relative flex flex-col justify-around gap-3 px-1 py-4">
+      <div className="relative flex min-h-80 flex-col justify-around gap-4 px-1 py-5 sm:min-h-96">
         {rows.map((row) => (
           <ul key={row.key} className="flex justify-around gap-0.5">
             {row.items.map((item, i) => (

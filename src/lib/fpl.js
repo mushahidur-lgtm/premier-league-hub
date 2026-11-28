@@ -42,7 +42,9 @@ export const STATUS_NAMES = {
  *   espnName: string | null, espnLast: string | null }} FplPlayer
  * @typedef {{ gw: number | null, kickoff: Date | null, opp: string, home: boolean, fdr: number | null }} FplFixture
  * @typedef {{ id: number, deadline: Date | null, finished: boolean }} FplGameweek
- * @typedef {{ squadSize: number | null, perClub: number | null, budget: number | null, sellOnFee: number | null }} FplRules
+ * @typedef {{ squadSize: number | null, squadPlay: number | null, perClub: number | null, budget: number | null,
+ *   sellOnFee: number | null, perPosition: Record<"GKP" | "DEF" | "MID" | "FWD", number> | null,
+ *   playLimits: Record<"GKP" | "DEF" | "MID" | "FWD", [number, number]> | null }} FplRules
  * @typedef {{ generatedAt: Date | null, asOf: Date | null, carriedOver: boolean, rules: FplRules,
  *   current: FplGameweek | null, next: FplGameweek | null, players: FplPlayer[],
  *   clubs: Record<string, { played: number, fixtures: FplFixture[] }> }} Fpl
@@ -51,6 +53,17 @@ export const STATUS_NAMES = {
 /** @param {any} g @returns {FplGameweek | null} */
 const gameweek = (g) =>
   isObj(g) && Number.isInteger(g.id) ? { id: g.id, deadline: toDate(g.deadline), finished: g.finished === true } : null;
+
+/**
+ * A figure for every position, or null if any is missing or malformed.
+ * @param {unknown} value
+ * @param {(v: any) => boolean} ok
+ * @returns {any}
+ */
+const perPositionOf = (value, ok) => {
+  const v = /** @type {any} */ (value);
+  return isObj(v) && POSITIONS.every((p) => ok(v[p])) ? Object.fromEntries(POSITIONS.map((p) => [p, v[p]])) : null;
+};
 
 /**
  * Sanitises fpl.json; anything malformed is dropped rather than shown. Also accepts its own output (a saved
@@ -120,6 +133,9 @@ export function parseFpl(json) {
       perClub: intOrNull(r.perClub),
       budget: intOrNull(r.budget),
       sellOnFee: numOrNull(r.sellOnFee),
+      squadPlay: intOrNull(r.squadPlay),
+      perPosition: perPositionOf(r.perPosition, Number.isInteger),
+      playLimits: perPositionOf(r.playLimits, (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)),
     },
     current: gameweek(isObj(f.gameweeks) ? f.gameweeks.current : f.current),
     next: gameweek(isObj(f.gameweeks) ? f.gameweeks.next : f.next),
@@ -288,14 +304,23 @@ export function sortRows(list, key) {
  * @param {Fpl} fpl
  * @param {FplPlayer} out
  * @param {{ budget: number, sort?: SortKey, n?: number, includeDoubtful?: boolean, limit?: number,
- *   reported?: Set<string>, minShare?: number | null }} opts
+ *   reported?: Set<string>, minShare?: number | null, exclude?: (p: FplPlayer) => boolean }} opts
  */
 export function replacements(
   fpl,
   out,
-  { budget, sort = "form", n = 5, includeDoubtful = false, limit = 20, reported = new Set(), minShare = null },
+  {
+    budget,
+    sort = "form",
+    n = 5,
+    includeDoubtful = false,
+    limit = 20,
+    reported = new Set(),
+    minShare = null,
+    exclude = () => false,
+  },
 ) {
-  const pool = fpl.players.filter((p) => p.pos === out.pos && p.id !== out.id && p.price <= budget);
+  const pool = fpl.players.filter((p) => p.pos === out.pos && p.id !== out.id && p.price <= budget && !exclude(p));
   const list = rows(fpl, pool, n, reported).filter(
     (r) =>
       (r.availability === "available" || (includeDoubtful && r.availability === "doubtful")) &&

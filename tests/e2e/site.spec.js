@@ -444,6 +444,7 @@ test("skip link moves focus to the content", async ({ page }) => {
 });
 
 test("FPL players: filters and sort kept in the address, fixtures with difficulty", async ({ page }) => {
+  test.slow(); // axe over a 50-row table
   await page.goto("./#/fpl");
   await expect(page).toHaveTitle(/^Fantasy Premier League · /);
   const table = page.getByRole("table", { name: /FPL players sorted by/ });

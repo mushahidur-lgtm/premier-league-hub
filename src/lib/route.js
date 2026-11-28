@@ -9,14 +9,17 @@
  *   | { name: "fpl" } & FplRoute
  *   | { name: "search", query: string } | { name: "not-found", path: string }} Route
  * @typedef {"teams" | "players" | "progression"} StatsView
- * @typedef {{ view: "players" | "assistant" | "compare", pos: string | null, club: string | null,
+ * @typedef {{ view: FplView, pos: string | null, club: string | null,
  *   max: number | null, sort: string | null, out: string | null, bank: number | null, paid: number | null,
  *   gws: number | null, doubtful: boolean, regular: boolean, a: string | null, b: string | null }} FplRoute
+ * @typedef {"players" | "squad" | "assistant" | "fixtures" | "insights" | "compare"} FplView
  * Prices (`max`, `bank`, `paid`) are in tenths of £1m, as FPL stores them.
  */
 
 export const FPL_POSITIONS = ["GKP", "DEF", "MID", "FWD"];
 export const FPL_GAMEWEEKS = [1, 3, 5];
+/** @type {FplView[]} */
+export const FPL_VIEWS = ["players", "squad", "assistant", "fixtures", "insights", "compare"];
 
 const SLUG = /^[a-z0-9-]+$/;
 const YEAR = /^[0-9]{4}$/;
@@ -94,7 +97,7 @@ export function parseHash(hash) {
     const gws = Number(q.get("gws"));
     return {
       name: "fpl",
-      view: view === "assistant" || view === "compare" ? view : "players",
+      view: FPL_VIEWS.find((v) => v === view) ?? "players",
       pos: FPL_POSITIONS.includes(pos) ? pos : null,
       club: SLUG.test(club) ? club : null,
       max: price("max"),

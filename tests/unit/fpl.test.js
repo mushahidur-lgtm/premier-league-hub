@@ -55,12 +55,18 @@ function bootstrap({ players = 120, extra = [] } = {}) {
   return {
     teams: clubs.map((c, i) => ({ id: i + 1, short_name: c.abbr, name: c.name })),
     element_types: [
-      { id: 1, singular_name_short: "GKP", squad_select: 2 },
-      { id: 2, singular_name_short: "DEF", squad_select: 5 },
-      { id: 3, singular_name_short: "MID", squad_select: 5 },
-      { id: 4, singular_name_short: "FWD", squad_select: 3 },
+      { id: 1, singular_name_short: "GKP", squad_select: 2, squad_min_play: 1, squad_max_play: 1 },
+      { id: 2, singular_name_short: "DEF", squad_select: 5, squad_min_play: 3, squad_max_play: 5 },
+      { id: 3, singular_name_short: "MID", squad_select: 5, squad_min_play: 2, squad_max_play: 5 },
+      { id: 4, singular_name_short: "FWD", squad_select: 3, squad_min_play: 1, squad_max_play: 3 },
     ],
-    game_settings: { squad_squadsize: 15, squad_team_limit: 3, squad_total_spend: 1000, transfers_sell_on_fee: 0.5 },
+    game_settings: {
+      squad_squadsize: 15,
+      squad_squadplay: 11,
+      squad_team_limit: 3,
+      squad_total_spend: 1000,
+      transfers_sell_on_fee: 0.5,
+    },
     events: [
       { id: 10, deadline_time: "2026-11-06T18:30:00Z", finished: true, is_current: true },
       { id: 11, deadline_time: "2026-11-21T11:00:00Z", finished: false, is_next: true },
@@ -99,6 +105,8 @@ describe("FPL pipeline (scripts/lib/fpl.mjs)", () => {
       budget: 1000,
       sellOnFee: 0.5,
       perPosition: { GKP: 2, DEF: 5, MID: 5, FWD: 3 },
+      squadPlay: 11,
+      playLimits: { GKP: [1, 1], DEF: [3, 5], MID: [2, 5], FWD: [1, 3] },
     });
     expect(readRules({})).toMatchObject({ squadSize: null, perClub: null, budget: null, sellOnFee: null });
   });

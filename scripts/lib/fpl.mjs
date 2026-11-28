@@ -43,16 +43,23 @@ export function readRules(bootstrap) {
   const g = isObj(bootstrap?.game_settings) ? bootstrap.game_settings : {};
   /** @type {Record<string, number>} */
   const perPosition = {};
+  /** @type {Record<string, [number, number]>} */
+  const playLimits = {};
   for (const t of Array.isArray(bootstrap?.element_types) ? bootstrap.element_types : []) {
     const short = t?.singular_name_short;
     if (POSITIONS.includes(short) && int(t.squad_select) != null) perPosition[short] = t.squad_select;
+    // The fewest and most of this position FPL allows in a starting XI.
+    if (POSITIONS.includes(short) && int(t.squad_min_play) != null && int(t.squad_max_play) != null)
+      playLimits[short] = [t.squad_min_play, t.squad_max_play];
   }
   return {
     squadSize: int(g.squad_squadsize),
+    squadPlay: int(g.squad_squadplay),
     perClub: int(g.squad_team_limit),
     budget: int(g.squad_total_spend), // tenths of £1m: 1000 = £100.0m
     sellOnFee: num(g.transfers_sell_on_fee),
     perPosition,
+    playLimits,
   };
 }
 
