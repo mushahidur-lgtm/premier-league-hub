@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState } from "react";
+import { Component, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { darkCrest, useTheme } from "../lib/theme.js";
 import { Inbox, RefreshCw, TriangleAlert } from "lucide-react";
 import { clubByEspnId, clubBySlug } from "../config/clubs.js";
@@ -70,12 +70,13 @@ export function Section({
   action,
   note = null,
   sourceLine = true,
+  hideTitle = false,
   className = "",
 }) {
   const hasData = state.data != null;
   return (
     <section aria-labelledby={id} className={`min-w-0 ${className}`}>
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className={hideTitle ? "sr-only" : "mb-3 flex items-end justify-between gap-3"}>
         <h2 id={id} className="font-display text-2xl font-semibold leading-tight">
           {title}
         </h2>
@@ -131,15 +132,31 @@ export function Skeleton({ label = "Loading…", lines = 3, heading = false }) {
   );
 }
 
+/** Inside the scoreboard slab, crests use ESPN's dark-background versions in either theme. */
+const OnBoard = createContext(false);
+
+/** The scoreboard slab (index.css .board): charcoal in both themes, for scores and match headers. */
+export function Board({ as = "div", className = "", children, ...rest }) {
+  const Tag = as;
+  return (
+    <OnBoard.Provider value={true}>
+      <Tag className={`board ${className}`} {...rest}>
+        {children}
+      </Tag>
+    </OnBoard.Provider>
+  );
+}
+
 /** ESPN CDN crest. Decorative next to a name, so alt is empty unless `label` is given. */
 export function Crest({ src, espnId, size = 24, label = "" }) {
   const { theme } = useTheme();
+  const onBoard = useContext(OnBoard);
   const base = src || (espnId ? `https://a.espncdn.com/i/teamlogos/soccer/500/${espnId}.png` : null);
   // ESPN draws a dark-background version of most crests (navy and black ones vanish on a dark page otherwise);
   // where it has none (a 404), fall back to the usual one.
   const [noDark, setNoDark] = useState(false);
   const knownMissing = clubByEspnId(espnId ?? /\/(\d+)\.png/.exec(base ?? "")?.[1] ?? "")?.noDarkCrest === true;
-  const url = base && theme === "dark" && !noDark && !knownMissing ? darkCrest(base) : base;
+  const url = base && (theme === "dark" || onBoard) && !noDark && !knownMissing ? darkCrest(base) : base;
   if (!url) return <span style={{ width: size, height: size }} className="inline-block shrink-0" />;
   return (
     <img

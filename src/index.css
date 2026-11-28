@@ -1,24 +1,34 @@
 @import "tailwindcss";
 
 /*
- * Visual direction: matchday programme meets stadium signage. Chalk-white pitch-side surface, deep
- * turf ink, Barlow for reading and Barlow Condensed for scores, times and table numbers. The one
- * loud element is the kit stripe and the big condensed scoreline; everything else stays quiet.
+ * Visual direction: football broadcast meets matchday programme. A chalk (light) or deep charcoal (dark) page,
+ * turf green as the primary, Barlow for reading and Barlow Condensed for scores, times, countdowns and table
+ * numbers. Two loud elements only: the scoreboard (.board, charcoal in both themes) and the pitch (.pitch).
+ * Everything else stays flat: rules and spacing before boxes, small radii.
  * The club accent (--accent, from lib/accent.js) is set on the app root and always passes AA.
  */
 @theme {
-  --color-chalk: #fafbf8;
+  --color-chalk: #f6f7f4;
   --color-surface: #ffffff;
-  --color-ink: #14201b;
-  --color-muted: #4f5c55;
-  --color-line: #d5ddd8;
-  --color-field: #eef2ef;
-  --color-turf: #1f5135;
+  --color-ink: #121715;
+  --color-muted: #4a555a;
+  --color-line: #d5dbd8;
+  --color-field: #ebeeec;
+  --color-turf: #14532d;
   --color-win: #17663a;
   --color-loss: #b3261e;
   --color-draw: #5b6660;
   --color-warn: #8a4b00;
   --color-card-yellow: #9a6b00;
+  /* Live: the bright green is a fill under dark text; --color-live-text is the same idea as text. */
+  --color-live: #35e08a;
+  --color-live-ink: #06140c;
+  --color-live-text: #08703a;
+  /* The scoreboard slab, the same in both themes. */
+  --color-board: #15191d;
+  --color-board-ink: #f4f6f5;
+  --color-board-muted: #adb7bd;
+  --color-board-line: #363e45;
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
 }
@@ -32,32 +42,33 @@
 }
 
 :root {
-  --accent: #1f5135;
+  --accent: #14532d;
   --accent-ink: #ffffff;
-  --accent-soft: #e9eeea;
-  --kit-1: #1f5135;
-  --kit-2: #14201b;
+  --accent-soft: #e6ebe7;
+  --kit-1: #14532d;
+  --kit-2: #121715;
   color-scheme: light;
 }
 
 /*
  * Dark theme (data-theme on <html>, set before first paint by index.html and kept by lib/theme.js).
- * Same direction at night: floodlit pitch-side, turf-black surfaces, chalk text. Every pair passes AA.
+ * Deep charcoal surfaces, chalk text. Every pair passes AA.
  * win / loss / warn / draw are text colours here (light), but stay dark where they are a fill under
  * white text (the .bg-* rules below), since no one colour can be both.
  */
 :root[data-theme="dark"] {
-  --color-chalk: #0e1512;
-  --color-surface: #151e1a;
-  --color-ink: #e6ece8;
-  --color-muted: #a7b4ac;
-  --color-line: #33413a;
-  --color-field: #1c2722;
+  --color-chalk: #101214;
+  --color-surface: #191d20;
+  --color-ink: #e8ecee;
+  --color-muted: #aab3b9;
+  --color-line: #353c42;
+  --color-field: #22272b;
   --color-win: #6fcf97;
   --color-loss: #ff8a80;
   --color-draw: #b4beb8;
   --color-warn: #f0b35a;
   --color-card-yellow: #e8c04a;
+  --color-live-text: #35e08a;
   color-scheme: dark;
 }
 :root[data-theme="dark"] .bg-win {
@@ -85,6 +96,52 @@
   --accent-soft: var(--accent-soft-d);
 }
 
+/*
+ * Inside the scoreboard slab the theme tokens take their on-charcoal values, so any component placed there
+ * (links, countdown, buttons) stays readable in both themes. Every pair passes AA.
+ */
+:root .board {
+  --color-chalk: #15191d;
+  --color-surface: #1d2328;
+  --color-ink: #f4f6f5;
+  --color-muted: #adb7bd;
+  --color-line: #363e45;
+  --color-field: #272e34;
+  --color-win: #6fcf97;
+  --color-loss: #ff8a80;
+  --color-draw: #b4beb8;
+  --color-warn: #f0b35a;
+  --color-card-yellow: #e8c04a;
+  --color-live-text: #35e08a;
+  --accent: #35e08a;
+  --accent-ink: #06140c;
+  --accent-soft: #1f3329;
+  background: #15191d;
+  color: #f4f6f5;
+  color-scheme: dark;
+}
+:root .board .bg-win {
+  --color-win: #17663a;
+}
+:root .board .bg-loss {
+  --color-loss: #b3261e;
+}
+:root .board .bg-draw {
+  --color-draw: #5b6660;
+}
+:root .board .bg-warn {
+  --color-warn: #8a4b00;
+}
+
+/* The pitch: turf with mowing bands. White text on both band colours passes AA. */
+.pitch {
+  background: repeating-linear-gradient(180deg, #14532d 0 3.5rem, #175c33 3.5rem 7rem);
+  color: #ffffff;
+}
+.pitch :focus-visible {
+  outline-color: #ffffff;
+}
+
 html {
   background: var(--color-chalk);
   color: var(--color-ink);
@@ -103,6 +160,14 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   background: var(--color-chalk);
+}
+
+/* Page title: the one big condensed headline on each page. */
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .num {
@@ -125,6 +190,17 @@ main[tabindex="-1"]:focus {
 /* The kit stripe: two club colours side by side. Decoration only; it never carries information. */
 .kit-stripe {
   background: linear-gradient(90deg, var(--kit-1) 0 60%, var(--kit-2) 60% 100%);
+}
+
+/* A score that has just changed (matchday and match centre). */
+@keyframes score-flash {
+  from {
+    background: var(--color-live);
+    color: var(--color-live-ink);
+  }
+}
+.score-flash {
+  animation: score-flash 1.8s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

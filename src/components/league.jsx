@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { dateRange, groupMatches, needsPolling } from "../lib/matchday.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clubBySlug } from "../config/clubs.js";
-import { useSource } from "../lib/data.js";
-import { fmtLongDay, tzShort } from "../lib/format.js";
+import { useLivePoll, useSource } from "../lib/data.js";
+import { fmtDay, fmtFull, fmtLongDay, tzShort } from "../lib/format.js";
+import { LIVE_POLL_MS } from "../lib/match.js";
 import {
   defaultGameweek,
   filterCounts,
@@ -14,9 +16,9 @@ import {
 } from "../lib/league.js";
 import { toHash } from "../lib/route.js";
 import { MatchesByDay, MatchRow } from "./blocks.jsx";
-import { btn, Crest, FreshnessLine, Section } from "./ui.jsx";
+import { Board, btn, Countdown, Crest, FreshnessLine, Section, Skeleton } from "./ui.jsx";
 
-const FPL_LIST = "Gameweeks and fixture list: Fantasy Premier League, via this site's pipeline";
+export const FPL_LIST = "Gameweeks and fixture list: Fantasy Premier League, via this site's pipeline";
 
 const FILTERS = [
   ["all", "All"],
@@ -26,7 +28,7 @@ const FILTERS = [
 ];
 
 /** Previous / select / next. Buttons are 44 px; the select is the accessible "Gameweek" control. */
-function GameweekPicker({ gameweeks, value, onChange }) {
+export function GameweekPicker({ gameweeks, value, onChange }) {
   const i = gameweeks.findIndex((g) => g.id === value);
   const step = (d) => onChange(gameweeks[i + d].id);
   return (
@@ -63,7 +65,7 @@ function GameweekPicker({ gameweeks, value, onChange }) {
   );
 }
 
-function FilterButtons({ value, onChange, counts }) {
+export function FilterButtons({ value, onChange, counts }) {
   return (
     <div role="group" aria-label="Show matches" className="flex flex-wrap gap-1">
       {FILTERS.map(([key, label]) => (
@@ -83,21 +85,113 @@ function FilterButtons({ value, onChange, counts }) {
   );
 }
 
-/** The selected gameweek's matches: FPL's fixture list, with ESPN's live scores for the days it covers. */
-function GameweekMatches({ league, gameweek }) {
-  const [filter, setFilter] = useState("all");
-  const days = useMemo(() => scoreboardDates(league.fixtures, gameweek), [league.fixtures, gameweek]);
+/**
+ * One gameweek's matches: FPL's fixture list, with ESPN's scores for the days it covers. With `poll`, the
+ * scoreboard is fetched again every minute while a match is in play or about to start (tab visible).
+ */
+export function useGameweekMatches(league, gameweek, { poll = false } = {}) {
+  const fixtures = league?.fixtures ?? null;
+  const days = useMemo(() => (gameweek == null ? [] : scoreboardDates(fixtures, gameweek)), [fixtures, gameweek]);
   const scores = useSource(days.length ? `scoreboards:${days.join(",")}` : null);
   const espn = useMemo(() => (scores.data ? [...scores.data.results, ...scores.data.fixtures] : []), [scores.data]);
-  const { dated, undated } = useMemo(
-    () => gameweekMatches(league.fixtures, gameweek, espn),
-    [league.fixtures, gameweek, espn],
+  const { dated, undated } = useMemo(() => gameweekMatches(fixtures, gameweek, espn), [fixtures, gameweek, espn]);
+  useLivePoll(scores.reload, poll && needsPolling(dated, Date.now()), LIVE_POLL_MS);
+  return { days, scores, dated, undated };
+}
+
+/** Where a gameweek's fixture list and scores came from, and what ESPN doesn't cover. */
+export function GameweekSources({ league, days, scores, dated, counts }) {
+  const fromFpl = dated.filter((m) => m.source === "fpl").length;
+  return (
+    <div>
+      <FreshnessLine label={FPL_LIST} at={league.gameweeksAt} />
+      <FreshnessLine
+        label={
+          scores.status === "error"
+            ? `Live scores: ESPN unavailable (${scores.error}); results shown from Fantasy Premier League`
+            : "Scores: ESPN"
+        }
+        live={scores.status !== "error" && days.length > 0 && counts.live + counts.upcoming > 0}
+        at={scores.status === "error" ? null : scores.asOf}
+      />
+      {fromFpl > 0 && scores.status !== "error" && (
+        <p className="mt-1 text-sm text-muted">
+          {fromFpl} {fromFpl === 1 ? "match isn’t" : "matches aren’t"} on ESPN’s scoreboard; shown from Fantasy Premier
+          League’s fixture list, without a match centre.
+        </p>
+      )}
+    </div>
   );
+}
+
+/**
+ * Home's matchday slab: the gameweek, how far through it is, and the next kick-off, linking to the matchday
+ * page. Gameweek numbers are FPL's.
+ */
+export function MatchdaySummary({ league }) {
+  const gameweek = defaultGameweek(league.data?.gameweeks ?? null);
+  const { dated, scores } = useGameweekMatches(league.data, gameweek);
+  if (!league.data && league.status !== "error") return <Skeleton label="Loading the gameweek…" heading />;
+  if (gameweek == null || !dated.length) return null;
+  const now = Date.now();
+  const groups = groupMatches(dated, now);
+  const range = dateRange(dated);
+  const next = groups.upcoming.find((m) => m.date && m.date.getTime() > now);
+  const info = league.data.gameweeks.find((g) => g.id === gameweek);
+  return (
+    <Board as="section" aria-labelledby="matchday-heading" className="rounded-lg p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="matchday-heading" className="page-title">
+            Gameweek {gameweek}
+          </h2>
+          <p className="mt-1 text-muted">
+            {range &&
+              (range.from.toDateString() === range.to.toDateString()
+                ? fmtDay(range.from)
+                : `${fmtDay(range.from)} to ${fmtDay(range.to)}`)}
+          </p>
+          <p className="mt-1">
+            {groups.live.length > 0 && <strong className="text-live-text">{groups.live.length} live now. </strong>}
+            {groups.completed.length} played, {groups.upcoming.length} to play
+            {scores.status === "error" ? " (live scores unavailable)" : ""}
+          </p>
+        </div>
+        {next && (
+          <div>
+            <p className="text-sm text-muted">
+              Next: {next.home.short} v {next.away.short}
+            </p>
+            <Countdown to={next.date} />
+          </div>
+        )}
+        {info?.deadline && info.deadline.getTime() > now && (
+          <p className="text-sm text-muted">
+            FPL deadline
+            <time dateTime={info.deadline.toISOString()} className="block font-semibold text-ink">
+              {fmtFull(info.deadline)}
+            </time>
+          </p>
+        )}
+        <a
+          href="#/matches"
+          className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 font-semibold text-accent-ink"
+        >
+          Open matchday
+        </a>
+      </div>
+    </Board>
+  );
+}
+
+/** The selected gameweek's matches on the home page. */
+function GameweekMatches({ league, gameweek }) {
+  const [filter, setFilter] = useState("all");
+  const { days, scores, dated, undated } = useGameweekMatches(league, gameweek, { poll: true });
   const now = Date.now();
   const counts = filterCounts(dated, now);
   const shown = filterMatches(dated, filter, now);
   const name = league.gameweeks.find((g) => g.id === gameweek)?.name ?? `Gameweek ${gameweek}`;
-  const fromFpl = dated.filter((m) => m.source === "fpl").length;
 
   return (
     <div className="space-y-3">
@@ -126,24 +220,15 @@ function GameweekMatches({ league, gameweek }) {
           </ul>
         </div>
       )}
-      <div>
-        <FreshnessLine label={FPL_LIST} at={league.gameweeksAt} />
-        <FreshnessLine
-          label={
-            scores.status === "error"
-              ? `Live scores: ESPN unavailable (${scores.error}); results shown from Fantasy Premier League`
-              : "Scores: ESPN"
-          }
-          live={scores.status !== "error" && days.length > 0 && counts.live + counts.upcoming > 0}
-          at={scores.status === "error" ? null : scores.asOf}
-        />
-        {fromFpl > 0 && scores.status !== "error" && (
-          <p className="mt-1 text-sm text-muted">
-            {fromFpl} {fromFpl === 1 ? "match isn’t" : "matches aren’t"} on ESPN’s scoreboard; shown from Fantasy
-            Premier League’s fixture list, without a match centre.
-          </p>
-        )}
-      </div>
+      <GameweekSources league={league} days={days} scores={scores} dated={dated} counts={counts} />
+      <p>
+        <a
+          href={toHash({ name: "matches", gw: gameweek })}
+          className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2"
+        >
+          Gameweek {gameweek} on the matchday page
+        </a>
+      </p>
     </div>
   );
 }

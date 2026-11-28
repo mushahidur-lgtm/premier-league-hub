@@ -11,6 +11,12 @@ export function titleFor(route, ctx = {}) {
   switch (route.name) {
     case "home":
       return `${SITE_NAME}: table, fixtures and news`;
+    case "table":
+      return `Premier League table · ${SITE_NAME}`;
+    case "clubs":
+      return `Clubs · ${SITE_NAME}`;
+    case "matches":
+      return route.gw ? `Gameweek ${route.gw} matches · ${SITE_NAME}` : `Matches · ${SITE_NAME}`;
     case "club":
       return ctx.clubName ? `${ctx.clubName} · ${SITE_NAME}` : `Club not found · ${SITE_NAME}`;
     case "match":

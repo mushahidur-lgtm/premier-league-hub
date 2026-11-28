@@ -1,0 +1,196 @@
+import { useState } from "react";
+import { CLUBS, clubBySlug } from "../config/clubs.js";
+import { useSource } from "../lib/data.js";
+import { fmtDay, fmtFull, fmtLongDay, tzShort } from "../lib/format.js";
+import { defaultGameweek, filterCounts, filterMatches } from "../lib/league.js";
+import { blankAndDouble, dateRange, groupMatches } from "../lib/matchday.js";
+import { toHash } from "../lib/route.js";
+import { matchKey } from "./blocks.jsx";
+import { FilterButtons, GameweekPicker, GameweekSources, useGameweekMatches } from "./league.jsx";
+import { MatchCard } from "./MatchCard.jsx";
+import { Board, Section } from "./ui.jsx";
+
+const GROUPS = [
+  ["live", "Live now"],
+  ["upcoming", "Coming up"],
+  ["completed", "Results"],
+  ["postponed", "Postponed"],
+];
+const SEGMENT = { completed: "bg-ink", live: "bg-live", upcoming: "bg-line", postponed: "bg-warn" };
+
+/** Gameweek number, dates, counts and one segment per match, plus the way to the other gameweeks. */
+function Header({ league, gameweek, groups, dated, onPick }) {
+  const info = league.gameweeks.find((g) => g.id === gameweek);
+  const range = dateRange(dated);
+  const standard = defaultGameweek(league.gameweeks);
+  const order = ["completed", "live", "upcoming", "postponed"];
+  return (
+    <Board className="rounded-lg p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">Gameweek {gameweek}</h1>
+          <p className="mt-1 text-muted">
+            {range
+              ? range.from.toDateString() === range.to.toDateString()
+                ? fmtDay(range.from)
+                : `${fmtDay(range.from)} to ${fmtDay(range.to)}`
+              : "No dated fixtures"}
+            {info?.current ? ". Current gameweek" : info?.next ? ". Next gameweek" : ""}
+          </p>
+          {info?.deadline && info.deadline.getTime() > Date.now() && (
+            <p className="text-sm text-muted">
+              FPL deadline <time dateTime={info.deadline.toISOString()}>{fmtFull(info.deadline)}</time>
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <GameweekPicker gameweeks={league.gameweeks} value={gameweek} onChange={onPick} />
+          {standard != null && gameweek !== standard && (
+            <button
+              type="button"
+              onClick={() => onPick(standard)}
+              className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-accent underline underline-offset-2"
+            >
+              Current gameweek
+            </button>
+          )}
+        </div>
+      </div>
+      <dl className="mt-4 flex gap-6">
+        {[
+          ["Completed", groups.completed.length],
+          ["Live", groups.live.length],
+          ["Upcoming", groups.upcoming.length],
+        ].map(([label, n]) => (
+          <div key={label} className="flex flex-col-reverse">
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className={`num text-4xl leading-none font-bold ${label === "Live" && n > 0 ? "text-live-text" : ""}`}>
+              {n}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {/* The same counts as a bar, one segment per match; decoration for the numbers above. */}
+      <div aria-hidden="true" className="mt-3 flex h-2 gap-1">
+        {order.flatMap((g) => groups[g].map((m) => <span key={matchKey(m)} className={`flex-1 ${SEGMENT[g]}`} />))}
+      </div>
+    </Board>
+  );
+}
+
+function ClubList({ slugs }) {
+  return slugs.map((slug, i) => (
+    <span key={slug}>
+      {i > 0 && ", "}
+      <a href={toHash({ name: "club", slug })} className="underline underline-offset-2">
+        {clubBySlug(slug).shortName}
+      </a>
+    </span>
+  ));
+}
+
+function Week({ league, gameweek, onPick }) {
+  const [filter, setFilter] = useState("all");
+  const { days, scores, dated, undated } = useGameweekMatches(league, gameweek, { poll: true });
+  const now = Date.now();
+  const counts = filterCounts(dated, now);
+  const groups = groupMatches(dated, now);
+  const shown = groupMatches(filterMatches(dated, filter, now), now);
+  const nothing = GROUPS.every(([k]) => !shown[k].length);
+  const { blank, double } = blankAndDouble(
+    league.fixtures,
+    gameweek,
+    CLUBS.map((c) => c.slug),
+  );
+  return (
+    <div className="space-y-6">
+      <Header league={league} gameweek={gameweek} groups={groups} dated={dated} onPick={onPick} />
+      {(blank.length > 0 || double.length > 0) && (
+        <div className="space-y-1 rounded-md border border-line bg-surface p-3">
+          {blank.length > 0 && (
+            <p>
+              <strong>No match this gameweek:</strong> <ClubList slugs={blank} />
+            </p>
+          )}
+          {double.length > 0 && (
+            <p>
+              <strong>Two matches this gameweek:</strong> <ClubList slugs={double} />
+            </p>
+          )}
+        </div>
+      )}
+      <FilterButtons value={filter} onChange={setFilter} counts={counts} />
+      {scores.status === "loading" && (
+        <p role="status" className="text-sm text-muted">
+          Loading live scores…
+        </p>
+      )}
+      {nothing && (
+        <p className="rounded-md bg-field px-3 py-6 text-muted">
+          {dated.length
+            ? `No ${filter} matches in Gameweek ${gameweek}${filter === "live" ? " right now" : ""}.`
+            : `No dated fixtures in Gameweek ${gameweek}.`}
+        </p>
+      )}
+      {GROUPS.map(([key, title]) =>
+        shown[key].length ? (
+          <section key={key} aria-labelledby={`group-${key}`}>
+            <h2 id={`group-${key}`} className="mb-3 font-display text-2xl font-semibold">
+              {title}
+            </h2>
+            <div className={`grid gap-3 ${key === "live" ? "md:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+              {shown[key].map((m) => (
+                <MatchCard key={matchKey(m)} m={m} now={now} />
+              ))}
+            </div>
+          </section>
+        ) : null,
+      )}
+      {undated.length > 0 && (
+        <section aria-labelledby="group-undated">
+          <h2 id="group-undated" className="mb-3 font-display text-2xl font-semibold">
+            Awaiting a new date
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {undated.map((m) => (
+              <MatchCard key={matchKey(m)} m={m} now={now} />
+            ))}
+          </div>
+        </section>
+      )}
+      <div>
+        {dated.length > 0 && (
+          <p className="text-sm text-muted">
+            Kick-off times in your timezone ({tzShort()}), from {fmtLongDay(dated[0].date)}.
+          </p>
+        )}
+        <GameweekSources league={league} days={days} scores={scores} dated={dated} counts={counts} />
+      </div>
+    </div>
+  );
+}
+
+/** #/matches?gw=: one FPL gameweek, live matches first. An unknown number falls back to the current one. */
+export default function MatchdayPage({ route }) {
+  const league = useSource("league");
+  const gameweeks = league.data?.gameweeks ?? null;
+  const gameweek = gameweeks?.some((g) => g.id === route.gw) ? route.gw : defaultGameweek(gameweeks);
+  /** The gameweek lives in the address, so it can be shared and Back returns to the previous one. */
+  const pick = (gw) => {
+    window.location.hash = toHash({ name: "matches", gw });
+  };
+  if (gameweeks?.length && gameweek != null)
+    return <Week key={gameweek} league={league.data} gameweek={gameweek} onPick={pick} />;
+  return (
+    <div className="space-y-6">
+      <h1 className="page-title">Matches</h1>
+      <Section id="matches-heading" title="Gameweek" state={league} empty="No gameweeks published yet.">
+        {() => (
+          <p className="rounded-md bg-field px-3 py-6 text-muted">
+            Gameweeks are unavailable right now. The <a href="#/">league home</a> still lists ESPN’s current round.
+          </p>
+        )}
+      </Section>
+    </div>
+  );
+}

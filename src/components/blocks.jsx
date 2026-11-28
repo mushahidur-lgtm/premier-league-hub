@@ -120,7 +120,7 @@ function zoneLegend(rows) {
  * The league table. `highlight` is an ESPN id (the viewer's club or the page's club). `form` (club slug →
  * last results, oldest first) adds a Form column.
  */
-export function LeagueTable({ rows, highlight = null, compact = false, form = null }) {
+export function LeagueTable({ rows, highlight = null, compact = false, form = null, goals = false }) {
   const legend = zoneLegend(rows);
   return (
     <div>
@@ -148,6 +148,16 @@ export function LeagueTable({ rows, highlight = null, compact = false, form = nu
                   </th>
                   <th scope="col" className="num hidden px-1 py-2 text-right font-semibold sm:table-cell">
                     <abbr title="Lost">L</abbr>
+                  </th>
+                </>
+              )}
+              {goals && (
+                <>
+                  <th scope="col" className="num hidden px-1 py-2 text-right font-semibold md:table-cell">
+                    <abbr title="Goals for">GF</abbr>
+                  </th>
+                  <th scope="col" className="num hidden px-1 py-2 text-right font-semibold md:table-cell">
+                    <abbr title="Goals against">GA</abbr>
                   </th>
                 </>
               )}
@@ -207,6 +217,12 @@ export function LeagueTable({ rows, highlight = null, compact = false, form = nu
                       <td className="num hidden px-1 py-1.5 text-right text-lg sm:table-cell">{r.w ?? "–"}</td>
                       <td className="num hidden px-1 py-1.5 text-right text-lg sm:table-cell">{r.d ?? "–"}</td>
                       <td className="num hidden px-1 py-1.5 text-right text-lg sm:table-cell">{r.l ?? "–"}</td>
+                    </>
+                  )}
+                  {goals && (
+                    <>
+                      <td className="num hidden px-1 py-1.5 text-right text-lg md:table-cell">{r.gf ?? "–"}</td>
+                      <td className="num hidden px-1 py-1.5 text-right text-lg md:table-cell">{r.ga ?? "–"}</td>
                     </>
                   )}
                   <td className="num px-1 py-1.5 text-right text-lg">
@@ -392,9 +408,11 @@ export function TransferList({ items, now = Date.now() }) {
 }
 
 /** Crest grid of every club: the "pick your club" entry point. */
-export function ClubGrid({ clubs }) {
+export function ClubGrid({ clubs, meta = null, detailed = false }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+    <ul
+      className={`grid gap-2 ${detailed ? "sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5"}`}
+    >
       {clubs.map((c) => (
         <li key={c.slug}>
           <a
@@ -403,7 +421,10 @@ export function ClubGrid({ clubs }) {
           >
             <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-sm" style={{ background: c.colors.primary }} />
             <Crest espnId={c.espnId} size={28} />
-            <span className="truncate">{c.shortName}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate">{c.shortName}</span>
+              {meta?.(c)}
+            </span>
           </a>
         </li>
       ))}

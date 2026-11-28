@@ -9,8 +9,8 @@ import { useSyncExternalStore } from "react";
 export const THEME_KEY = "plh-theme";
 /** @typedef {"system" | "light" | "dark"} ThemePref */
 export const THEME_PREFS = /** @type {const} */ (["system", "light", "dark"]);
-/** Browser bar colour per theme (the page background). */
-const BAR = { light: "#fafbf8", dark: "#0e1512" };
+/** Browser bar colour per theme (the header, charcoal in both). */
+const BAR = { light: "#15191d", dark: "#15191d" };
 
 /** @param {unknown} v @returns {ThemePref} */
 export const asPref = (v) => (v === "light" || v === "dark" ? v : "system");

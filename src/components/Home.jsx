@@ -9,7 +9,7 @@ import { gapsLine, tableGaps } from "../lib/standings.js";
 import { transferFeed } from "../lib/transfers.js";
 import { ClubGrid, LeagueTable, MatchesByDay, MatchStrip, StoryList, TransferList } from "./blocks.jsx";
 import { FormMini, FreshnessLine, Section, useStories } from "./ui.jsx";
-import { GameweekSection, KeyFixturesSection, LeadersSection } from "./league.jsx";
+import { GameweekSection, KeyFixturesSection, LeadersSection, MatchdaySummary } from "./league.jsx";
 
 /** Position, gaps and form for the viewer's club, from the table and the league form. */
 function MyClubGlance({ club, standings, league }) {
@@ -85,10 +85,24 @@ export default function Home({ myClub }) {
   return (
     <div className="space-y-10">
       <h1 className="sr-only">Premier League table, fixtures and news</h1>
+      {gameweeksUp && <MatchdaySummary league={league} />}
       {myClub && <MyClubLead club={myClub} standings={standings} league={league} />}
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <Section id="table-heading" title="Table" state={standings} empty="The table isn’t published yet.">
+        <Section
+          id="table-heading"
+          title="Table"
+          state={standings}
+          empty="The table isn’t published yet."
+          action={
+            <a
+              href="#/table"
+              className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2"
+            >
+              Full table
+            </a>
+          }
+        >
           {(data) => (
             <>
               {data.season && <p className="mb-2 text-sm text-muted">{data.season}</p>}

@@ -27,6 +27,8 @@ export async function mockAll(page, { fail } = {}) {
       if (fail?.test(url)) return route.fulfill(json('{"error":"test"}', 500));
       if (/espncdn\.com/.test(url)) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
       if (/\/standings/.test(url)) return route.fulfill(json(load("standings.json")));
+      // Gameweek 10's Saturday, recorded after it was played (scorers included); any other day, the recorded round.
+      if (/\/scoreboard\?dates=20261107/.test(url)) return route.fulfill(json(load("scoreboard-finished.json")));
       if (/\/scoreboard/.test(url)) return route.fulfill(json(load("scoreboard.json")));
       if (/\/summary\?event=/.test(url)) {
         return url.includes(RECORDED.eventId)

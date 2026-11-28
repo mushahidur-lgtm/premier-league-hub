@@ -286,9 +286,12 @@ test("club page: matches, position, form, news and squad", async ({ page }) => {
 test("match centre: score, events, stats and line-ups", async ({ page }) => {
   await page.goto(`./#/match/${RECORDED.eventId}`);
   await expect(page).toHaveTitle(/ v .* · Premier League Hub$/);
-  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Commentary", exact: true })).toBeVisible();
   await expect(page.getByRole("table", { name: "Team statistics" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /line-up on the pitch/ })).toHaveCount(2);
+  const pitches = page.getByRole("group", { name: /line-up on the pitch/ });
+  await expect(pitches).toHaveCount(2);
+  // Eleven starters on each pitch, each linked to a player profile.
+  await expect(pitches.first().getByRole("link")).toHaveCount(11);
   await noOverflow(page);
   await axeClean(page);
   // Second visit: chunk loaded and summary cached, so the page renders at once; the title must still be the match.
@@ -296,7 +299,7 @@ test("match centre: score, events, stats and line-ups", async ({ page }) => {
   await page.goto("./#/");
   await expect(page).toHaveTitle(/table, fixtures and news/);
   await page.goto(`./#/match/${RECORDED.eventId}`);
-  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Commentary", exact: true })).toBeVisible();
   await expect(page).toHaveTitle(title);
 });
 
@@ -304,12 +307,17 @@ test("match centre: goals by side, timeline detail, head-to-head and related new
   await page.goto(`./#/match/${RECORDED.eventId}`);
   // A finished match says so, and isn't labelled live.
   await expect(page.getByText("Final: ESPN’s record of the finished match.")).toBeVisible();
-  await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("LIVE", { exact: true })).toHaveCount(0);
   const goals = page.locator("section[aria-labelledby=goals-heading]");
   await expect(goals.getByRole("heading", { level: 3 })).toHaveCount(2);
-  await expect(goals).toContainText("Goals");
-  await expect(goals).toContainText("Substitutions");
-  // Timeline: key events by default, the whole commentary on request.
+  await expect(goals).toContainText(/Goals \d+, cards \d+, substitutions \d+/);
+  await expect(goals.getByRole("list", { name: "Match events" }).locator("li").first()).toBeVisible();
+  // The section buttons jump within the page without touching the address (the hash is the router's).
+  const url = page.url();
+  await page.getByRole("navigation", { name: "Match sections" }).getByRole("button", { name: "Line-ups" }).click();
+  await expect(page.locator("#lineups-heading")).toBeFocused();
+  expect(page.url()).toBe(url);
+  // Commentary: key events by default, the whole commentary on request.
   const timeline = page.locator("section[aria-labelledby=events-heading]");
   const keyButton = timeline.getByRole("button", { name: "Key events" });
   await expect(keyButton).toHaveAttribute("aria-pressed", "true");
@@ -351,7 +359,7 @@ test("match centre: a match in play is labelled live and fetched again every min
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(inPlay) });
   });
   await page.goto(`./#/match/${RECORDED.eventId}`);
-  await expect(page.getByTitle("Live data from ESPN")).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=match-heading]").getByText("LIVE", { exact: true })).toBeVisible();
   await expect(page.getByText(/fetched from ESPN again every minute while the match is in play/)).toBeVisible();
   const before = requests;
   await page.clock.runFor(61_000);
@@ -560,7 +568,7 @@ test("every route survives a reload, content and title", async ({ page }) => {
     [
       `#/match/${RECORDED.eventId}`,
       / v .* · /,
-      () => expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible(),
+      () => expect(page.getByRole("heading", { name: "Commentary", exact: true })).toBeVisible(),
     ],
     ["#/search?q=arsenal", /^Search: arsenal · /, () => expect(page.getByRole("searchbox")).toHaveValue("arsenal")],
     [
@@ -588,13 +596,14 @@ test("dark mode: follows the device, passes AA on every route, and the header bu
   page,
 }, info) => {
   test.skip(info.project.name !== "mobile", "colours don't depend on width; one width is enough");
+  test.slow(); // axe on every route
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("./#/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const routes = [
     ["#/", () => page.locator("section[aria-labelledby=table-heading] tbody tr").first()],
     [`#/club/${RECORDED.club}`, () => page.getByRole("heading", { level: 1 })],
-    [`#/match/${RECORDED.eventId}`, () => page.getByRole("heading", { name: "Timeline" })],
+    [`#/match/${RECORDED.eventId}`, () => page.getByRole("heading", { name: "Commentary", exact: true })],
     [`#/player/${RECORDED.playerId}`, () => page.getByRole("heading", { name: "Profile" })],
     [`#/compare?a=${RECORDED.playerId}&b=${RECORDED.otherPlayerId}`, () => page.getByRole("table").first()],
     [`#/stats?club=${RECORDED.club}`, () => page.getByRole("img", { name: /^Bar chart/ })],
@@ -620,7 +629,7 @@ test("dark mode: follows the device, passes AA on every route, and the header bu
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: /^Theme:/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0e1512");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#15191d");
 });
 
 test("a visitor on an older build is told a newer one is live, and can reload", async ({ page }) => {

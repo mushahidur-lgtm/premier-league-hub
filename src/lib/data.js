@@ -265,8 +265,9 @@ export function loaderFor(key) {
  * request, so without a bump visitors would see the old shape for up to that window.
  *   3: league.json gained `minutes` (Phase 8).
  *   4: the match summary gained `timeline` and `h2h` (Phase 11).
+ *   5: matches gained `details` (scorers, red cards); fpl.json rules gained the squad limits (v3).
  */
-export const CACHE_VERSION = 4;
+export const CACHE_VERSION = 5;
 export const CACHE_KEY = `plh-cache-v${CACHE_VERSION}`;
 const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
 

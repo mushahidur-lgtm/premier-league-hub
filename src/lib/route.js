@@ -1,7 +1,8 @@
 // @ts-check
 
 /**
- * @typedef {{ name: "home" } | { name: "club", slug: string } | { name: "match", eventId: string }
+ * @typedef {{ name: "home" } | { name: "table" } | { name: "clubs" } | { name: "matches", gw: number | null }
+ *   | { name: "club", slug: string } | { name: "match", eventId: string }
  *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
  *   | { name: "stats", view: StatsView, season: number | null, clubs: string[], player: string | null,
  *       metric: string | null, per: boolean }
@@ -34,6 +35,13 @@ export function parseHash(hash) {
   const parts = pathPart.split("/").filter(Boolean).map(decodeURIComponent);
 
   if (parts.length === 0) return { name: "home" };
+  if (parts.length === 1 && parts[0] === "table") return { name: "table" };
+  if (parts.length === 1 && parts[0] === "clubs") return { name: "clubs" };
+  if (parts.length === 1 && parts[0] === "matches") {
+    // FPL gameweek numbers run 1–38 (a few more in unusual seasons); the page checks it against FPL's list.
+    const gw = Number(new URLSearchParams(queryPart).get("gw"));
+    return { name: "matches", gw: Number.isInteger(gw) && gw >= 1 && gw <= 50 ? gw : null };
+  }
   if (parts[0] === "club" && parts.length === 2 && /^[a-z0-9-]+$/.test(parts[1])) {
     return { name: "club", slug: parts[1] };
   }
@@ -142,6 +150,12 @@ export function toHash(route) {
   switch (route.name) {
     case "home":
       return "#/";
+    case "table":
+      return "#/table";
+    case "clubs":
+      return "#/clubs";
+    case "matches":
+      return route.gw ? `#/matches?gw=${route.gw}` : "#/matches";
     case "club":
       return `#/club/${encodeURIComponent(route.slug)}`;
     case "match":

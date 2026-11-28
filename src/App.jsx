@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ChartColumn, Monitor, Moon, RefreshCw, Search, Shirt, Sun } from "lucide-react";
+import { Monitor, Moon, RefreshCw, Search, Star, Sun } from "lucide-react";
 import { CLUBS, clubBySlug } from "./config/clubs.js";
 import { SITE_NAME } from "./config/site.js";
 import { accentVars } from "./lib/accent.js";
@@ -11,7 +11,7 @@ import { useTheme } from "./lib/theme.js";
 import { useNewVersion } from "./lib/version.js";
 import { clearSearchFocus, requestSearchFocus, searchFocusPending } from "./lib/intent.js";
 import { titleFor } from "./lib/titles.js";
-import { ErrorBoundary, Skeleton } from "./components/ui.jsx";
+import { Board, ErrorBoundary, Skeleton } from "./components/ui.jsx";
 import Home from "./components/Home.jsx";
 
 const ClubPage = lazyRetry(() => import("./components/ClubPage.jsx"));
@@ -21,6 +21,9 @@ const PlayerPage = lazyRetry(() => import("./components/PlayerPage.jsx"));
 const ComparePage = lazyRetry(() => import("./components/ComparePage.jsx"));
 const StatsPage = lazyRetry(() => import("./components/StatsPage.jsx"));
 const FplPage = lazyRetry(() => import("./components/FplPage.jsx"));
+const MatchdayPage = lazyRetry(() => import("./components/MatchdayPage.jsx"));
+const TablePage = lazyRetry(() => import("./components/LeaguePages.jsx").then((m) => ({ default: m.TablePage })));
+const ClubsPage = lazyRetry(() => import("./components/LeaguePages.jsx").then((m) => ({ default: m.ClubsPage })));
 
 function useRoute() {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
@@ -32,15 +35,17 @@ function useRoute() {
   return route;
 }
 
+/** The viewer's club. On a phone it is a star button with the native list behind it. */
 function ClubPicker() {
   const { slug, setSlug } = useMyClub();
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <span className="sr-only sm:not-sr-only">My club</span>
+    <label className="relative flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm">
+      <span className="sr-only md:not-sr-only md:text-muted">My club</span>
+      <Star aria-hidden="true" className={`size-5 md:hidden ${slug ? "fill-current text-accent" : ""}`} />
       <select
         value={slug ?? ""}
         onChange={(e) => setSlug(e.target.value || null)}
-        className="min-h-11 max-w-40 rounded-md border border-line bg-surface px-2 font-semibold text-ink"
+        className="absolute inset-0 w-full cursor-pointer rounded-md border border-line bg-surface text-ink opacity-0 md:static md:min-h-11 md:w-auto md:max-w-40 md:px-2 md:font-semibold md:opacity-100"
       >
         <option value="">Pick your club</option>
         {CLUBS.map((c) => (
@@ -55,6 +60,7 @@ function ClubPicker() {
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 const THEME_WORD = { system: "Theme: same as device", light: "Theme: light", dark: "Theme: dark" };
+const iconButton = "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md hover:bg-field";
 
 /** Cycles System → Light → Dark. The label says the current choice; the title says what a press does. */
 function ThemeButton() {
@@ -66,7 +72,7 @@ function ThemeButton() {
       type="button"
       onClick={() => setPref(next)}
       title={`Switch to ${next === "system" ? "the device's theme" : `${next} theme`}`}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md hover:bg-field"
+      className={iconButton}
     >
       <Icon aria-hidden="true" className="size-5" />
       <span className="sr-only">{THEME_WORD[pref]}</span>
@@ -74,13 +80,57 @@ function ThemeButton() {
   );
 }
 
-/** A main-nav link; the current section is marked for screen readers and with an underline. */
-const navProps = (current) => ({
-  "aria-current": current ? "page" : undefined,
-  className: `inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border-b-3 px-2 font-semibold hover:bg-field ${
-    current ? "border-accent" : "border-transparent"
-  }`,
-});
+/** The main sections. `on(route)` is "page" for a section's own page and true for a page inside it. */
+const NAV = [
+  { label: "Home", href: "#/", on: (r) => r.name === "home" && "page" },
+  { label: "Matches", href: "#/matches", on: (r) => (r.name === "matches" ? "page" : r.name === "match") },
+  { label: "Table", href: "#/table", on: (r) => r.name === "table" && "page" },
+  { label: "Clubs", href: "#/clubs", on: (r) => (r.name === "clubs" ? "page" : r.name === "club") },
+  {
+    label: "Players",
+    href: "#/stats?view=players",
+    on: (r) => (r.name === "stats" && r.view === "players" ? "page" : r.name === "player" || r.name === "compare"),
+  },
+  { label: "Statistics", href: "#/stats", on: (r) => r.name === "stats" && r.view !== "players" && "page" },
+  { label: "Fantasy", href: "#/fpl", on: (r) => r.name === "fpl" && "page" },
+];
+
+/** One strip of section links; it scrolls sideways on a phone and keeps the current section in view. */
+function MainNav({ route }) {
+  const list = useRef(/** @type {HTMLUListElement | null} */ (null));
+  useEffect(() => {
+    const ul = list.current;
+    const a = ul?.querySelector("[aria-current]");
+    if (!ul || !(a instanceof HTMLElement)) return;
+    const box = a.getBoundingClientRect();
+    const view = ul.getBoundingClientRect();
+    if (box.left < view.left || box.right > view.right)
+      ul.scrollLeft += box.left - view.left - (view.width - box.width) / 2;
+  }, [route]);
+  return (
+    <nav aria-label="Main" className="border-t border-line">
+      <ul ref={list} className="mx-auto flex max-w-6xl overflow-x-auto px-1 sm:px-2">
+        {NAV.map(({ label, href, on }) => {
+          const state = on(route);
+          const current = state === "page" ? "page" : state ? "true" : undefined;
+          return (
+            <li key={label} className="shrink-0">
+              <a
+                href={href}
+                aria-current={current}
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center border-b-3 px-3 font-semibold hover:bg-field ${
+                  current ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                {label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 /**
  * "/" from anywhere opens search with the cursor in the box (as on many sites). Ignored while typing in a
@@ -108,50 +158,38 @@ function useSearchShortcut() {
 function Header({ route }) {
   const [spinning, setSpinning] = useState(false);
   return (
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-        <a href="#/" className="mr-auto flex min-h-11 items-center gap-2">
-          <span aria-hidden="true" className="kit-stripe inline-block h-6 w-2 rounded-sm" />
-          <span className="font-display text-2xl leading-none font-bold">{SITE_NAME}</span>
+    <Board as="header" className="border-b border-line">
+      <div className="mx-auto flex max-w-6xl items-center px-3 py-1.5 sm:gap-2 sm:px-4">
+        <a href="#/" className="mr-auto flex min-h-11 min-w-0 items-center gap-2">
+          <span aria-hidden="true" className="kit-stripe inline-block h-6 w-2 shrink-0 rounded-sm" />
+          <span className="font-display text-lg leading-none font-bold whitespace-nowrap sm:text-2xl">{SITE_NAME}</span>
         </a>
-        <nav aria-label="Main" className="flex items-center gap-2">
-          <a
-            href={toHash({ name: "search", query: "" })}
-            title="Search (press /)"
-            {...navProps(route.name === "search")}
-          >
-            <Search aria-hidden="true" className="size-5" />
-            <span className="sr-only sm:not-sr-only">Search</span>
-          </a>
-          <a href="#/stats" {...navProps(route.name === "stats")}>
-            <ChartColumn aria-hidden="true" className="size-5" />
-            <span className="sr-only sm:not-sr-only">Statistics</span>
-          </a>
-          <a href="#/fpl" {...navProps(route.name === "fpl")}>
-            <Shirt aria-hidden="true" className="size-5" />
-            <span className="sr-only sm:not-sr-only">
-              <abbr title="Fantasy Premier League" className="no-underline">
-                FPL
-              </abbr>
-            </span>
-          </a>
-          <ClubPicker />
-          <ThemeButton />
-          <button
-            type="button"
-            onClick={() => {
-              setSpinning(true);
-              refreshAll();
-              setTimeout(() => setSpinning(false), 800);
-            }}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md hover:bg-field"
-          >
-            <RefreshCw aria-hidden="true" className={`size-5 ${spinning ? "animate-spin" : ""}`} />
-            <span className="sr-only">Refresh data</span>
-          </button>
-        </nav>
+        <a
+          href={toHash({ name: "search", query: "" })}
+          title="Search (press /)"
+          aria-current={route.name === "search" ? "page" : undefined}
+          className={`${iconButton} border-b-3 sm:px-2 ${route.name === "search" ? "border-accent" : "border-transparent"}`}
+        >
+          <Search aria-hidden="true" className="size-5" />
+          <span className="sr-only sm:not-sr-only sm:font-semibold">Search</span>
+        </a>
+        <ClubPicker />
+        <ThemeButton />
+        <button
+          type="button"
+          onClick={() => {
+            setSpinning(true);
+            refreshAll();
+            setTimeout(() => setSpinning(false), 800);
+          }}
+          className={iconButton}
+        >
+          <RefreshCw aria-hidden="true" className={`size-5 ${spinning ? "animate-spin" : ""}`} />
+          <span className="sr-only">Refresh data</span>
+        </button>
       </div>
-    </header>
+      <MainNav route={route} />
+    </Board>
   );
 }
 
@@ -178,7 +216,7 @@ function NewVersion() {
 function NotFound({ path }) {
   return (
     <div>
-      <h1 className="font-display text-4xl font-bold">Page not found</h1>
+      <h1 className="page-title">Page not found</h1>
       <p className="mt-2 text-muted">
         There’s nothing at <code>{path || "this address"}</code>. Try the{" "}
         <a href="#/" className="font-semibold text-accent underline">
@@ -198,6 +236,12 @@ function Page({ route, myClub }) {
   switch (route.name) {
     case "home":
       return <Home myClub={myClub} />;
+    case "matches":
+      return <MatchdayPage route={route} />;
+    case "table":
+      return <TablePage myClub={myClub} />;
+    case "clubs":
+      return <ClubsPage myClub={myClub} />;
     case "club": {
       const club = clubBySlug(route.slug);
       return club ? <ClubPage club={club} /> : <NotFound path={`/club/${route.slug}`} />;

@@ -824,8 +824,8 @@ push-at-end-of-phase rule).
 ### Phases
 
 - [x] A. Inspect, baseline screenshots, this plan
-- [ ] B. Design system and global UI (tokens, header, nav, Table and Clubs pages, cards)
-- [ ] C. Matchday (`#/matches`) and match centre
+- [x] B. Design system and global UI (tokens, header, nav, Table and Clubs pages, cards)
+- [x] C. Matchday (`#/matches`) and match centre
 - [ ] D. Fantasy: dashboard, squad builder, transfer planner, fixture difficulty, insights
 - [ ] E. Player profile, charts and comparison
 - [ ] F. Responsive pass at 1440, 1280, 768, 375

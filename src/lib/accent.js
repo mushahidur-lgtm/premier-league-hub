@@ -9,12 +9,12 @@
  */
 
 /** Page background and body text; keep in sync with the tokens in index.css. */
-export const SURFACE = "#FAFBF8";
-export const INK = "#14201B";
+export const SURFACE = "#F6F7F4";
+export const INK = "#121715";
 /** Dark theme surfaces and text; keep in sync with :root[data-theme="dark"] in index.css. */
-export const DARK = { chalk: "#0E1512", surface: "#151E1A", field: "#1C2722", ink: "#E6ECE8" };
+export const DARK = { chalk: "#101214", surface: "#191D20", field: "#22272B", ink: "#E8ECEE" };
 /** The site's own accent when no club is picked. */
-export const DEFAULT_ACCENT = "#1F5135";
+export const DEFAULT_ACCENT = "#14532D";
 
 /** @param {string} hex @returns {[number, number, number] | null} */
 export function parseHex(hex) {

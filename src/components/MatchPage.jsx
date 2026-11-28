@@ -2,14 +2,16 @@ import { useState } from "react";
 import { clubByEspnId } from "../config/clubs.js";
 import { readableOn } from "../lib/accent.js";
 import { useLivePoll, useSource } from "../lib/data.js";
-import { fmtDate, fmtKick } from "../lib/format.js";
+import { fmtDate, fmtKick, fmtLongDay, fmtTime, tzShort } from "../lib/format.js";
 import { bySide, headToHeadRecord, isLive, LIVE_POLL_MS, relatedStories, settledOnPenalties } from "../lib/match.js";
 import { KEY_KINDS } from "../lib/parsers.js";
-import { layoutLineup, pitchPoints } from "../lib/pitch.js";
+import { layoutLineup } from "../lib/pitch.js";
 import { toHash } from "../lib/route.js";
 import { titleFor } from "../lib/titles.js";
-import { MatchStrip, StoryList } from "./blocks.jsx";
-import { FreshnessLine, Section, useStories, useTitle } from "./ui.jsx";
+import { StoryList } from "./blocks.jsx";
+import { LivePill, Score, Scorers } from "./MatchCard.jsx";
+import { NamePlate, Pitch, Shirt } from "./Pitch.jsx";
+import { Board, Countdown, Crest, FreshnessLine, Section, TeamLink, useStories, useTitle } from "./ui.jsx";
 
 const EVENT_LABEL = {
   goal: "Goal",
@@ -53,53 +55,135 @@ const toggle = (on) =>
     on ? "border-ink bg-ink text-chalk" : "border-line bg-surface hover:bg-field"
   }`;
 
-/** Formation pitch: starters placed by lib/pitch.js, attack at the top. */
-function Pitch({ lineup }) {
-  // Shirt colour from the club's own colours, darkened until white numbers on it pass AA.
-  const shirt = readableOn(clubByEspnId(lineup.teamId)?.colors.primary ?? "#14201B", 4.5, "#FFFFFF");
-  const layout = layoutLineup(lineup);
-  const pts = pitchPoints(layout);
+/** A player id usable in a profile link. */
+const playerHref = (id) => (/^\d+$/.test(String(id)) ? toHash({ name: "player", playerId: String(id) }) : null);
+
+/** What happened to a player on the pitch, as short marks: goals, cards, substituted off. */
+function marks(p, events) {
+  const mine = events.filter((e) => e.primary === p.name);
+  const goals = mine.filter((e) => e.kind === "goal" || e.kind === "penalty").length;
+  const off = events.find((e) => e.kind === "sub" && e.secondary === p.name);
+  return {
+    goals,
+    yellow: mine.some((e) => e.kind === "yellow"),
+    red: mine.some((e) => e.kind === "red"),
+    off: p.subbedOut ? (off?.minute ?? "") : null,
+  };
+}
+
+function PitchPlayer({ p, events, color }) {
+  const m = marks(p, events);
+  const href = playerHref(p.id);
+  const Tag = href ? "a" : "span";
+  const words = [
+    p.jersey && `number ${p.jersey}`,
+    m.goals && `${m.goals} ${m.goals === 1 ? "goal" : "goals"}`,
+    m.yellow && "yellow card",
+    m.red && "red card",
+    m.off != null && `substituted off ${m.off}`,
+  ].filter(Boolean);
   return (
-    <figure>
-      <figcaption className="mb-1 font-semibold">
-        {lineup.team}
-        {lineup.formation && (
-          <span className="num ml-2 text-muted">
-            {lineup.formation} <span className="font-normal">(as listed by ESPN)</span>
+    <Tag
+      {...(href ? { href } : {})}
+      title={p.name}
+      className="flex min-h-11 w-full max-w-24 min-w-0 flex-col items-center gap-0.5 rounded-md hover:bg-white/10"
+    >
+      <span className="relative">
+        <Shirt color={color}>{p.jersey}</Shirt>
+        {m.goals > 0 && (
+          <span
+            aria-hidden="true"
+            className="num absolute -top-1 -right-3 rounded-full bg-white px-1 text-xs font-bold text-black"
+          >
+            ●{m.goals > 1 ? m.goals : ""}
           </span>
         )}
-        {!layout.exact && <span className="block text-sm text-muted">Positions approximate</span>}
-      </figcaption>
-      <svg
-        viewBox="0 0 100 120"
-        className="w-full max-w-sm rounded-md bg-turf"
-        role="img"
-        aria-label={`${lineup.team} line-up on the pitch`}
-      >
-        <g fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="0.5">
-          <rect x="3" y="3" width="94" height="114" />
-          <line x1="3" y1="3" x2="97" y2="3" />
-          <rect x="25" y="100" width="50" height="17" />
-          <rect x="25" y="3" width="50" height="17" />
-          <circle cx="50" cy="3" r="9" />
-        </g>
-        {pts.map(({ p, x, y }) => (
-          <g key={p.id ?? p.name} transform={`translate(${x} ${y * 1.15})`}>
-            <circle r="4.2" fill={shirt} stroke="#ffffff" strokeWidth="0.6" />
-            <text y="1.4" textAnchor="middle" fontSize="3.6" fontWeight="700" fill="#ffffff" className="num">
-              {p.jersey}
-            </text>
-            <text y="8.4" textAnchor="middle" fontSize="3.4" fill="#ffffff">
-              {(p.name ?? "").split(" ").slice(-1)[0]}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </figure>
+        {(m.yellow || m.red) && (
+          <span
+            aria-hidden="true"
+            className={`absolute -top-1 -left-2 h-3.5 w-2.5 rounded-[2px] border border-white ${m.red ? "bg-[#b3261e]" : "bg-[#f2c200]"}`}
+          />
+        )}
+      </span>
+      <NamePlate>
+        <span aria-hidden="true">{(p.name ?? "").split(" ").slice(-1)[0]}</span>
+        <span className="sr-only">
+          {p.name}
+          {words.length ? `, ${words.join(", ")}` : ""}
+        </span>
+      </NamePlate>
+      {m.off != null && (
+        <span aria-hidden="true" className="num text-xs leading-none text-white">
+          ⇄ {m.off}
+        </span>
+      )}
+    </Tag>
   );
 }
 
-function Lineups({ lineups }) {
+function PlayerLine({ p, note }) {
+  const href = playerHref(p.id);
+  return (
+    <li className="flex items-center gap-2">
+      <span className="num w-7 shrink-0 text-right text-muted">{p.jersey}</span>
+      {href ? (
+        <a href={href} className="inline-flex min-h-11 items-center underline-offset-2 hover:underline sm:min-h-8">
+          {p.name}
+        </a>
+      ) : (
+        <span>{p.name}</span>
+      )}
+      {note && <span className="text-sm text-muted">{note}</span>}
+    </li>
+  );
+}
+
+function Lineup({ lineup, events }) {
+  // Shirt colour from the club's own colours, darkened until white numbers on it pass AA.
+  const color = readableOn(clubByEspnId(lineup.teamId)?.colors.primary ?? "#121715", 4.5, "#FFFFFF");
+  const layout = layoutLineup(lineup);
+  // Attack at the top, goalkeeper at the bottom.
+  const rows = [...layout.rows].reverse().map((row, i) => ({
+    key: String(i),
+    items: row.map((p) => <PitchPlayer key={p.id ?? p.name} p={p} events={events} color={color} />),
+  }));
+  return (
+    <div className="min-w-0 space-y-3">
+      <h3 className="flex flex-wrap items-baseline gap-x-2 font-display text-xl font-semibold">
+        {lineup.team}
+        {lineup.formation && (
+          <span className="num text-muted">
+            {lineup.formation} <span className="font-sans text-sm font-normal">(as listed by ESPN)</span>
+          </span>
+        )}
+      </h3>
+      {!layout.exact && <p className="text-sm text-muted">Positions approximate.</p>}
+      <Pitch label={`${lineup.team} line-up on the pitch`} rows={rows} />
+      <details>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+          Starting XI as a list
+        </summary>
+        <ul>
+          {lineup.starters.map((p) => (
+            <PlayerLine key={p.id ?? p.name} p={p} note={p.subbedOut ? "(off)" : null} />
+          ))}
+        </ul>
+      </details>
+      {lineup.subs.length > 0 && (
+        <div>
+          <h4 className="font-semibold">Substitutes</h4>
+          <ul className="text-sm">
+            {lineup.subs.map((p) => (
+              <PlayerLine key={p.id ?? p.name} p={p} note={p.subbedIn ? "(came on)" : null} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Lineups({ lineups, events }) {
   return (
     <>
       <p className="mb-4 text-sm text-muted">
@@ -107,33 +191,7 @@ function Lineups({ lineups }) {
       </p>
       <div className="grid gap-6 md:grid-cols-2">
         {lineups.map((l) => (
-          <div key={l.teamId} className="space-y-3">
-            <Pitch lineup={l} />
-            <div>
-              <h3 className="font-semibold">Starting XI</h3>
-              <ul className="text-sm">
-                {l.starters.map((p) => (
-                  <li key={p.id ?? p.name}>
-                    <span className="num inline-block w-6 text-right text-muted">{p.jersey}</span> {p.name}
-                    {p.subbedOut && <span className="text-muted"> (off)</span>}
-                  </li>
-                ))}
-              </ul>
-              {l.subs.length > 0 && (
-                <>
-                  <h3 className="mt-2 font-semibold">Substitutes</h3>
-                  <ul className="text-sm text-muted">
-                    {l.subs.map((p) => (
-                      <li key={p.id ?? p.name}>
-                        <span className="num inline-block w-6 text-right">{p.jersey}</span> {p.name}
-                        {p.subbedIn && <span> (on)</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </div>
+          <Lineup key={l.teamId} lineup={l} events={events.filter((e) => e.teamId === l.teamId)} />
         ))}
       </div>
     </>
@@ -212,145 +270,133 @@ function Timeline({ timeline, events, match }) {
   );
 }
 
-function EventList({ items, empty = "None", render }) {
-  if (!items.length) return <dd>{empty}</dd>;
+function EventText({ e, align }) {
+  const who = (
+    <span className="font-semibold">
+      {e.primary ?? "Unnamed player"}
+      {e.kind === "penalty" ? " (pen)" : e.kind === "own-goal" ? " (own goal)" : ""}
+    </span>
+  );
   return (
-    <dd>
-      <ul>
-        {items.map((e, i) => (
-          <li key={e.id ?? i}>
-            <span className="num inline-block w-12">{e.minute}</span> {render(e)}
-          </li>
-        ))}
-      </ul>
-    </dd>
+    <span className={`flex min-w-0 items-start gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
+      <span aria-hidden="true" className={`w-4 shrink-0 text-center ${EVENT_CLS[e.kind] ?? "text-ink"}`}>
+        {EVENT_MARK[e.kind]}
+      </span>
+      <span className="min-w-0 break-words">
+        <span className="sr-only">{EVENT_LABEL[e.kind]}: </span>
+        {who}
+        {e.kind === "sub" && e.secondary && <span className="block text-sm text-muted">on for {e.secondary}</span>}
+        {(e.kind === "goal" || e.kind === "penalty") && e.secondary && (
+          <span className="block text-sm text-muted">assist {e.secondary}</span>
+        )}
+      </span>
+    </span>
   );
 }
 
-/** Goals (with assists), cards and substitutions, one column per side. */
-function ByTeam({ events, match }) {
+/** Goals, cards and substitutions in match order, each on its team's side of the minute. */
+function TwoSided({ events, match }) {
   const sides = bySide(events, [match.home.id, match.away.id]);
-  const teams = [match.home, match.away];
+  const count = (key) => sides.reduce((n, x) => n + x[key].length, 0);
+  const cols = "grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-start gap-2";
+  const list = events.filter((e) => e.teamId === match.home.id || e.teamId === match.away.id);
   return (
-    <div className="grid gap-6 sm:grid-cols-2">
-      {sides.map((s, i) => (
-        <div key={s.teamId}>
-          <h3 className="font-display text-xl font-semibold">{teams[i].name ?? teams[i].short}</h3>
-          <dl className="mt-1 space-y-2 text-sm">
-            <div>
-              <dt className="font-semibold text-muted">Goals</dt>
-              <EventList
-                items={s.goals}
-                render={(g) => (
-                  <>
-                    {g.primary ?? "Unknown"}
-                    {g.kind === "penalty" ? " (pen)" : g.kind === "own-goal" ? " (own goal)" : ""}
-                    {g.secondary && g.kind !== "own-goal" && (
-                      <span className="text-muted"> · assist {g.secondary}</span>
-                    )}
-                  </>
-                )}
-              />
-            </div>
-            <div>
-              <dt className="font-semibold text-muted">Cards</dt>
-              <EventList
-                items={s.cards}
-                render={(c) => (
-                  <>
-                    <span aria-hidden="true" className={c.kind === "red" ? "text-loss" : "text-card-yellow"}>
-                      ▮{" "}
-                    </span>
-                    {c.primary} <span className="text-muted">({c.kind === "red" ? "red" : "yellow"})</span>
-                  </>
-                )}
-              />
-            </div>
-            <div>
-              <dt className="font-semibold text-muted">Substitutions</dt>
-              <EventList
-                items={s.subs}
-                render={(x) => (
-                  <>
-                    {x.primary}
-                    {x.secondary && <span className="text-muted"> on for {x.secondary}</span>}
-                  </>
-                )}
-              />
-            </div>
-          </dl>
-        </div>
-      ))}
+    <div>
+      <div className={`${cols} border-b-2 border-ink pb-1`}>
+        <h3 className="text-right font-display text-xl font-semibold">{match.home.short ?? match.home.name}</h3>
+        <span />
+        <h3 className="font-display text-xl font-semibold">{match.away.short ?? match.away.name}</h3>
+      </div>
+      {list.length ? (
+        <ol aria-label="Match events">
+          {list.map((e, i) => {
+            const home = e.teamId === match.home.id;
+            const big = e.kind === "goal" || e.kind === "penalty" || e.kind === "own-goal";
+            return (
+              <li key={e.id ?? i} className={`${cols} border-b border-line py-2 ${big ? "bg-accent-soft" : ""}`}>
+                <span className="min-w-0">
+                  {home && (
+                    <>
+                      <span className="sr-only">{match.home.short}, </span>
+                      <EventText e={e} align="right" />
+                    </>
+                  )}
+                </span>
+                <span className="num text-center text-lg font-semibold">{e.minute}</span>
+                <span className="min-w-0">
+                  {!home && (
+                    <>
+                      <span className="sr-only">{match.away.short}, </span>
+                      <EventText e={e} align="left" />
+                    </>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="py-4 text-muted">No goals, cards or substitutions recorded yet.</p>
+      )}
+      <p className="mt-2 text-sm text-muted">
+        Goals {count("goals")}, cards {count("cards")}, substitutions {count("subs")}. ● goal, ▮ card, ⇄ substitution.
+      </p>
     </div>
   );
 }
 
-/** Possession, shots and shots on target as split bars; the numbers are in the text and the table below. */
-const BAR_KEYS = ["possessionPct", "totalShots", "shotsOnTarget"];
-function StatBars({ stats, match }) {
-  const rows = BAR_KEYS.map((k) => stats.find((s) => s.key === k)).filter(Boolean);
-  if (!rows.length) return null;
-  return (
-    <ul className="mb-4 space-y-3">
-      {rows.map((s) => {
-        const total = (s.home ?? 0) + (s.away ?? 0);
-        const share = total ? ((s.home ?? 0) / total) * 100 : 50;
-        return (
-          <li key={s.key}>
-            <div className="flex justify-between gap-2 text-sm">
-              <span className="num font-semibold" aria-hidden="true">
-                {fmtStat(s.key, s.home)}
-              </span>
-              <span className="text-muted">
-                {s.label}
-                <span className="sr-only">
-                  : {match?.home?.short} {fmtStat(s.key, s.home)}, {match?.away?.short} {fmtStat(s.key, s.away)}
-                </span>
-              </span>
-              <span className="num font-semibold" aria-hidden="true">
-                {fmtStat(s.key, s.away)}
-              </span>
-            </div>
-            <div aria-hidden="true" className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full">
-              <div className="bg-ink" style={{ width: `${share}%` }} />
-              <div className="flex-1 bg-accent" />
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
+/** Each team statistic as a comparison: both figures in the table, split bars as a picture of them. */
 function Stats({ stats, match }) {
   return (
-    <table className="w-full text-left">
-      <caption className="sr-only">Team statistics</caption>
-      <thead>
-        <tr className="border-b-2 border-ink text-sm text-muted">
-          <th scope="col" className="py-1 text-right font-semibold">
-            {match?.home?.short ?? "Home"}
-          </th>
-          <th scope="col" className="py-1 text-center font-semibold">
-            Stat
-          </th>
-          <th scope="col" className="py-1 font-semibold">
-            {match?.away?.short ?? "Away"}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {stats.map((s) => (
-          <tr key={s.key} className="border-b border-line">
-            <td className="num py-1.5 text-right text-lg">{fmtStat(s.key, s.home)}</td>
-            <th scope="row" className="py-1.5 text-center font-normal text-muted">
-              {s.label}
+    <>
+      <table className="w-full text-left">
+        <caption className="sr-only">Team statistics</caption>
+        <thead>
+          <tr className="border-b-2 border-ink text-sm text-muted">
+            <th scope="col" className="w-16 py-1 text-left font-semibold">
+              {match?.home?.abbr || "Home"}
             </th>
-            <td className="num py-1.5 text-lg">{fmtStat(s.key, s.away)}</td>
+            <th scope="col" className="py-1 text-center font-semibold">
+              Statistic
+            </th>
+            <th scope="col" className="w-16 py-1 text-right font-semibold">
+              {match?.away?.abbr || "Away"}
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {stats.map((s) => {
+            const total = (s.home ?? 0) + (s.away ?? 0);
+            return (
+              <tr key={s.key} className="border-b border-line">
+                <td className="num py-2 text-left text-2xl font-bold">{fmtStat(s.key, s.home)}</td>
+                <th scope="row" className="px-2 py-2 text-center font-semibold">
+                  {s.label}
+                  <span aria-hidden="true" className="mt-1 grid grid-cols-2 gap-1">
+                    <span className="flex h-2 justify-end rounded-l-sm bg-field">
+                      <span
+                        className="rounded-l-sm bg-ink"
+                        style={{ width: `${total ? (s.home / total) * 100 : 0}%` }}
+                      />
+                    </span>
+                    <span className="flex h-2 rounded-r-sm bg-field">
+                      <span
+                        className="rounded-r-sm bg-accent"
+                        style={{ width: `${total ? (s.away / total) * 100 : 0}%` }}
+                      />
+                    </span>
+                  </span>
+                </th>
+                <td className="num py-2 text-right text-2xl font-bold">{fmtStat(s.key, s.away)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-2 text-sm text-muted">
+        Only figures ESPN publishes for both teams are listed; a missing one is not a zero.
+      </p>
+    </>
   );
 }
 
@@ -419,15 +465,123 @@ function RelatedNews({ stories, match }) {
   return <p className="text-muted">No stories about these clubs around this match. The news feed keeps 14 days.</p>;
 }
 
-function LiveBadge() {
+/** The match header: competition, status, both clubs, the score or kick-off, scorers and the venue. */
+function Scoreboard({ data, match, live }) {
+  const status = data.status;
+  const done = status?.completed || match.state === "post";
+  const scored = match.home.score != null && match.away.score != null && (live || done);
+  const ids = new Map(data.lineups.flatMap((l) => [...l.starters, ...l.subs]).map((p) => [p.name, p.id]));
+  const details = (data.events ?? [])
+    .filter((e) => ["goal", "penalty", "own-goal", "red"].includes(e.kind))
+    .map((e) => ({
+      kind: e.kind,
+      minute: e.minute,
+      teamId: e.teamId,
+      playerId: ids.has(e.primary) ? String(ids.get(e.primary)) : null,
+      name: e.primary,
+    }));
+  const side = (team) => (
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+      <Crest src={team.logo} size={64} />
+      <TeamLink side={team} className="font-display text-xl leading-tight font-bold sm:text-3xl" />
+    </div>
+  );
   return (
-    <span
-      title="Live data from ESPN"
-      className="inline-flex items-center gap-1.5 rounded-full bg-loss px-2.5 py-1 text-sm font-semibold text-white"
-    >
-      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-surface" />
-      Live
-    </span>
+    <Board className={`rounded-lg border p-4 sm:p-6 ${live ? "border-live" : "border-board"}`}>
+      <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-muted">
+        <span className="font-semibold text-ink">{match.competition}</span>
+        {match.date && (
+          <time dateTime={match.date.toISOString()}>
+            {fmtLongDay(match.date)}, {fmtTime(match.date)} {tzShort(match.date)}
+          </time>
+        )}
+      </p>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 sm:gap-6">
+        {side(match.home)}
+        <div className="flex flex-col items-center gap-2 pt-2">
+          {scored ? (
+            <p className="flex items-center gap-1">
+              <Score value={match.home.score} className="text-6xl sm:text-8xl" />
+              <span aria-hidden="true" className="num text-4xl text-muted">
+                –
+              </span>
+              <span className="sr-only">to</span>
+              <Score value={match.away.score} className="text-6xl sm:text-8xl" />
+            </p>
+          ) : (
+            <p className="num text-5xl leading-none font-bold sm:text-6xl">
+              {match.date ? fmtTime(match.date) : "TBC"}
+            </p>
+          )}
+          {live ? (
+            <LivePill clock={data.clock ?? match.clock} />
+          ) : (
+            <span className="font-semibold">{match.postponed ? "Postponed" : done ? "Full time" : "Not started"}</span>
+          )}
+        </div>
+        {side(match.away)}
+      </div>
+      {!done && !live && !match.postponed && match.date && match.date.getTime() > Date.now() && (
+        <p className="mt-3 text-center">
+          <span className="block text-sm text-muted">Kick-off in</span>
+          <Countdown to={match.date} />
+        </p>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-4">
+        <Scorers
+          details={details}
+          teamId={match.home.id}
+          teamName={match.home.short}
+          className="text-right break-words"
+        />
+        <Scorers details={details} teamId={match.away.id} teamName={match.away.short} className="break-words" />
+      </div>
+      {(data.venue || data.referee || data.attendance) && (
+        <p className="mt-4 border-t border-line pt-3 text-center text-sm text-muted">
+          {[
+            data.venue,
+            data.referee && `Referee ${data.referee}`,
+            data.attendance && `Attendance ${Number(data.attendance).toLocaleString()}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+    </Board>
+  );
+}
+
+const SECTIONS = [
+  ["goals-heading", "Overview"],
+  ["stats-heading", "Statistics"],
+  ["lineups-heading", "Line-ups"],
+  ["events-heading", "Commentary"],
+  ["h2h-heading", "Head-to-head"],
+  ["news-heading", "Related news"],
+];
+
+/** Jumps within the page. Buttons, not "#" links: the address hash is the router's. */
+function SectionNav() {
+  const jump = (id) => {
+    const heading = document.getElementById(id);
+    if (!heading) return;
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    heading.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+  };
+  return (
+    <nav aria-label="Match sections" className="border-b border-line">
+      <ul className="-mx-4 flex overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        {SECTIONS.map(([id, label]) => (
+          <li key={id} className="shrink-0">
+            <button type="button" onClick={() => jump(id)} className="min-h-11 px-3 font-semibold hover:bg-field">
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -452,36 +606,25 @@ export default function MatchPage({ eventId }) {
         : "Not started: this page updates every minute once the match is in play.";
 
   return (
-    <div className="space-y-10">
-      <h1 className="font-display text-4xl font-bold">{name ?? "Match centre"}</h1>
+    <div className="space-y-8">
+      <h1 className="sr-only">{match?.date ? `${name}, ${fmtKick(match.date)}` : (name ?? "Match centre")}</h1>
       <Section
         id="match-heading"
         title="Score"
+        hideTitle
         state={summary}
         empty="ESPN has no details for this match."
-        action={live ? <LiveBadge /> : null}
         note={statusNote && <p className="mt-1 text-sm text-muted">{statusNote}</p>}
       >
         {(data) => (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {data.match ? (
-              <MatchStrip m={data.match} label={match.date ? fmtKick(match.date) : "Match"} />
+              <Scoreboard data={data} match={data.match} live={live} />
             ) : (
               <p className="text-muted">Teams not published yet.</p>
             )}
-            {(data.venue || data.referee || data.attendance) && (
-              <p className="text-sm text-muted">
-                {[
-                  data.venue,
-                  data.referee && `Referee ${data.referee}`,
-                  data.attendance && `Attendance ${Number(data.attendance).toLocaleString()}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
             {data.recap && (
-              <p className="pt-2">
+              <p className="max-w-3xl">
                 {data.recap.link ? (
                   <a
                     href={data.recap.link}
@@ -502,27 +645,24 @@ export default function MatchPage({ eventId }) {
         )}
       </Section>
 
-      <Section id="goals-heading" title="Goals, cards and substitutions" state={summary} sourceLine={false}>
-        {(data) =>
-          data.match ? (
-            <ByTeam events={data.events ?? []} match={data.match} />
-          ) : (
-            <p className="text-muted">Teams not published yet.</p>
-          )
-        }
-      </Section>
+      {summary.data && <SectionNav />}
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <Section id="events-heading" title="Timeline" state={summary} sourceLine={false}>
-          {(data) => <Timeline timeline={data.timeline ?? []} events={data.events ?? []} match={data.match} />}
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <Section id="goals-heading" title="Goals, cards and substitutions" state={summary} sourceLine={false}>
+          {(data) =>
+            data.match ? (
+              <div>
+                <TwoSided events={data.events ?? []} match={data.match} />
+              </div>
+            ) : (
+              <p className="text-muted">Teams not published yet.</p>
+            )
+          }
         </Section>
         <Section id="stats-heading" title="Team stats" state={summary} sourceLine={false}>
           {(data) =>
             data.stats.length ? (
-              <>
-                <StatBars stats={data.stats} match={data.match} />
-                <Stats stats={data.stats} match={data.match} />
-              </>
+              <Stats stats={data.stats} match={data.match} />
             ) : (
               <p className="text-muted">Stats appear once the match starts.</p>
             )
@@ -533,23 +673,28 @@ export default function MatchPage({ eventId }) {
       <Section id="lineups-heading" title="Line-ups" state={summary}>
         {(data) =>
           data.lineups.length ? (
-            <Lineups lineups={data.lineups} />
+            <Lineups lineups={data.lineups} events={data.events ?? []} />
           ) : (
             <p className="text-muted">Line-ups are usually published about an hour before kick-off.</p>
           )
         }
       </Section>
 
-      {match && (
-        <div className="grid gap-10 lg:grid-cols-2">
-          <Section id="h2h-heading" title="Head-to-head" state={summary} sourceLine={false}>
-            {(data) => <HeadToHead meetings={data.h2h ?? []} match={data.match ?? match} />}
-          </Section>
-          <Section id="news-heading" title="Related news" state={news} empty="No news published yet.">
-            {() => <RelatedNews stories={stories} match={match} />}
-          </Section>
-        </div>
-      )}
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <Section id="events-heading" title="Commentary" state={summary} sourceLine={false}>
+          {(data) => <Timeline timeline={data.timeline ?? []} events={data.events ?? []} match={data.match} />}
+        </Section>
+        {match && (
+          <div className="space-y-8">
+            <Section id="h2h-heading" title="Head-to-head" state={summary} sourceLine={false}>
+              {(data) => <HeadToHead meetings={data.h2h ?? []} match={data.match ?? match} />}
+            </Section>
+            <Section id="news-heading" title="Related news" state={news} empty="No news published yet.">
+              {() => <RelatedNews stories={stories} match={match} />}
+            </Section>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -38,6 +38,38 @@ export function competitionOf(slug, fallback) {
 /* ───────────────────────── Fixtures and results ───────────────────────── */
 
 /**
+ * Goals and red cards a scoreboard event carries (`competitions[0].details`), in ESPN's order. Shootout
+ * kicks and yellow cards are left out. Empty when ESPN sends none (schedules never do).
+ * @param {any} details
+ */
+function parseDetails(details) {
+  return arr(details)
+    .filter(isObj)
+    .flatMap((d) => {
+      const kind = d.redCard
+        ? "red"
+        : d.scoringPlay && !d.shootout
+          ? d.ownGoal
+            ? "own-goal"
+            : d.penaltyKick
+              ? "penalty"
+              : "goal"
+          : null;
+      if (!kind) return [];
+      const a = arr(d.athletesInvolved).find(isObj);
+      return [
+        {
+          kind,
+          minute: str(d.clock?.displayValue) ?? "",
+          teamId: String(d.team?.id ?? ""),
+          playerId: /^\d+$/.test(String(a?.id)) ? String(a.id) : null,
+          name: str(a?.displayName),
+        },
+      ];
+    });
+}
+
+/**
  * One schedule or scoreboard event -> match, or null when it can't be shown (no id). `date` is null
  * when ESPN's is missing/invalid.
  *
@@ -89,6 +121,7 @@ export function parseEvent(e, teamId = null) {
     completed: !!status.completed,
     statusDetail: str(status.shortDetail) ?? str(status.detail) ?? str(status.description),
     clock: str(comp.status?.displayClock),
+    details: parseDetails(comp.details),
     postponed: /postponed|canceled|cancelled/i.test(`${status.name ?? ""} ${status.description ?? ""}`.trim()),
     isHome: team ? team.homeAway === "home" : null,
     sideCount: sides.length,
