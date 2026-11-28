@@ -52,7 +52,7 @@ export function Pitch({ label, rows, className = "" }) {
 export function NamePlate({ children, className = "" }) {
   return (
     <span
-      className={`block w-full truncate rounded-[3px] bg-[#0b1210]/85 px-1 text-center text-xs leading-5 font-semibold text-white ${className}`}
+      className={`block w-full break-words rounded-[3px] bg-[#0b1210]/85 px-1 text-center text-xs leading-5 font-semibold text-white ${className}`}
     >
       {children}
     </span>

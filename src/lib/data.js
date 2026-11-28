@@ -774,3 +774,52 @@ export function useLivePoll(reload, active, intervalMs) {
     };
   }, [active, intervalMs]);
 }
+
+/** @type {Map<string, { subs: Set<() => unknown>, stop: () => void }>} */
+const sharedPolls = new Map();
+
+/**
+ * Like useLivePoll, for a source several components show at once (home's matchday slab and its fixtures):
+ * one timer per key calls every subscriber's reload in the same tick, so they share one request.
+ * @param {string | null} key
+ * @param {() => unknown} reload
+ * @param {boolean} active
+ * @param {number} intervalMs
+ */
+export function useSharedPoll(key, reload, active, intervalMs) {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => {
+    if (!active || !key) return undefined;
+    let poll = sharedPolls.get(key);
+    if (!poll) {
+      const subs = new Set();
+      let last = Date.now();
+      const tick = () => {
+        if (document.visibilityState !== "visible" || Date.now() - last < intervalMs - 1000) return;
+        last = Date.now();
+        for (const fn of subs) fn();
+      };
+      const id = setInterval(tick, intervalMs);
+      document.addEventListener("visibilitychange", tick);
+      poll = {
+        subs,
+        stop: () => {
+          clearInterval(id);
+          document.removeEventListener("visibilitychange", tick);
+        },
+      };
+      sharedPolls.set(key, poll);
+    }
+    const mine = () => latest.current();
+    const joined = poll;
+    joined.subs.add(mine);
+    return () => {
+      joined.subs.delete(mine);
+      if (!joined.subs.size) {
+        joined.stop();
+        sharedPolls.delete(key);
+      }
+    };
+  }, [key, active, intervalMs]);
+}

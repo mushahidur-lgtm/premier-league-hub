@@ -113,7 +113,7 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | `npm run deps:check`          | Full audit, then `npm outdated` (monthly; exit 1 = something to review)  |
 | `npm run typecheck`           | TypeScript check of every `// @ts-check` file (no emit)                  |
 | `npm run format:check`        | Prettier check (`npm run format` to fix)                                 |
-| `npm run e2e`                 | Playwright (Chromium; 1280, 768 and 375 px; axe), local only             |
+| `npm run e2e`                 | Playwright (Chromium; 1440, 1280, 768 and 375 px; axe), local only       |
 | `npm run e2e:record`          | Re-record the e2e fixtures from the live APIs                            |
 | `npm run screenshots`         | Retake `docs/screenshots/*.png` and the Open Graph image `public/og.png` |
 | `node scripts/fetch-data.mjs` | Fetch news feeds and squads into `public/data/`                          |
@@ -143,7 +143,7 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
 - `data/fpl.json` (read only by the FPL page): FPL's pickable players (price in tenths of £1m, ownership, points,
   points per match, form, minutes, starts, status, chance of playing, news, xG, xA, projected points, and the ESPN
   id and name where the player is matched: a profile link, and the injury cross-check against headlines), each club's matches played and next six gameweeks' fixtures
-  with FPL's difficulty, the current and next gameweek with its deadline, and the squad rules from FPL's settings.
+  with FPL's difficulty, the current and next gameweek with its deadline, and the squad rules from FPL's settings (size, budget, club limit and formation limits).
   Built from the two FPL responses league.json already fetches (no extra requests). If they can't be used, the live
   file is carried over unchanged (`carriedOver: true`, its own `asOf`); it never stops the news deploy.
 - `data/stats.json` (read only by the Statistics page): ESPN's season team statistics for this season and last, from
@@ -220,7 +220,7 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 2 
   missing, no squad is ever called valid.
 - **Hash routing** (`#/`, `#/club/<slug>`, `#/match/<id>`, `#/search?q=`), parsed in `src/lib/route.js`, so any route
   survives a refresh on GitLab Pages without a 404 fallback. Every route but home is lazy-loaded; the main chunk is
-  about 73 KB gzipped (budget 150 KB).
+  about 93 KB gzipped (budget 150 KB).
 - **One club config.** Everything club-specific (ESPN id, slug, names, curated colours, aliases, verified feeds) is in
   `src/config/clubs.js`; a unit test fails if any other file in `src/` names a club. ESPN data is matched by
   `espnId`, never by abbreviation.

@@ -366,7 +366,8 @@ function Stats({ stats, match }) {
         </thead>
         <tbody>
           {stats.map((s) => {
-            const total = (s.home ?? 0) + (s.away ?? 0);
+            // Pass accuracy is a rate (0–1): each bar is out of 100 %. Counts are shares of the two together.
+            const total = s.key === "passPct" ? 1 : (s.home ?? 0) + (s.away ?? 0);
             return (
               <tr key={s.key} className="border-b border-line">
                 <td className="num py-2 text-left text-2xl font-bold">{fmtStat(s.key, s.home)}</td>

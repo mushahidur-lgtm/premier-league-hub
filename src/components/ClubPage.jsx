@@ -105,7 +105,7 @@ function Squad({ club }) {
                           <span className="min-w-0 flex-1">
                             <a
                               href={toHash({ name: "player", playerId: p.id })}
-                              className="font-semibold underline-offset-2 hover:underline"
+                              className="inline-flex min-h-11 items-center font-semibold underline-offset-2 hover:underline sm:min-h-0"
                             >
                               {p.name}
                             </a>

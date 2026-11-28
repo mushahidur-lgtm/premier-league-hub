@@ -73,6 +73,24 @@ const headerOverlaps = (page) =>
     return n;
   });
 
+/** Text cut off with an ellipsis. */
+const truncated = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main .truncate, header .truncate")]
+      .filter((el) => el.getClientRects().length && el.scrollWidth > el.clientWidth + 1)
+      .map((el) => el.textContent),
+  );
+
+/** Links that stand on their own (not inside a sentence or paragraph) and are shorter than 44 px. */
+const smallLinks = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main a, header a")]
+      .filter((a) => !a.closest("p, caption"))
+      .map((a) => ({ a, box: a.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && box.height > 1 && box.height < 43.5)
+      .map(({ a, box }) => `"${(a.textContent ?? "").trim().slice(0, 40)}" ${Math.round(box.height)}`),
+  );
+
 for (const [width, height, scheme] of [
   [1440, 900, "light"],
   [1280, 900, null],
@@ -90,12 +108,30 @@ for (const [width, height, scheme] of [
         expect(await headerOverlaps(page), hash).toBe(0);
         expect(await smallControls(page), hash).toEqual([]);
         await noBrokenImages(page);
+        if (width === 375) {
+          expect.soft(await truncated(page), hash).toEqual([]);
+          expect.soft(await smallLinks(page), hash).toEqual([]);
+        }
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
         if (scheme) await axeClean(page);
       });
     }
   });
 }
+
+test("the phone's club picker shows where keyboard focus is", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("./");
+  const select = page.getByRole("combobox", { name: /club/i });
+  for (let i = 0; i < 8 && !(await select.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press("Tab");
+  await expect(select).toBeFocused();
+  const outline = await select.evaluate((el) => {
+    const s = getComputedStyle(el.parentElement);
+    return [s.outlineStyle, parseFloat(s.outlineWidth)];
+  });
+  expect(outline).toEqual(["solid", 3]);
+});
 
 test("keyboard: the main navigation, matchday and the squad planner work without a mouse", async ({ page }) => {
   await page.goto("./");

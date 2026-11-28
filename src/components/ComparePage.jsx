@@ -81,7 +81,7 @@ function Chosen({ entry, onClear }) {
       <div className="min-w-0 flex-1">
         <a
           href={toHash({ name: "player", playerId: entry.player.id })}
-          className="font-display text-2xl font-semibold underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center font-display text-2xl font-semibold underline-offset-2 hover:underline"
         >
           {entry.player.name}
         </a>

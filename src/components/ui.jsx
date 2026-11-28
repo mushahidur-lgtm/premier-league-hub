@@ -180,7 +180,10 @@ export function TeamLink({ side, className = "" }) {
   const name = side?.short ?? side?.name ?? "TBD";
   if (!club) return <span className={className}>{name}</span>;
   return (
-    <a href={toHash({ name: "club", slug: club.slug })} className={`underline-offset-2 hover:underline ${className}`}>
+    <a
+      href={toHash({ name: "club", slug: club.slug })}
+      className={`inline-flex min-h-11 min-w-0 items-center underline-offset-2 hover:underline ${className}`}
+    >
       {name}
     </a>
   );

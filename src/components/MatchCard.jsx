@@ -73,10 +73,7 @@ function TeamRow({ m, side, scored, lost, big }) {
     <div>
       <div className="flex min-h-11 items-center gap-3">
         <Crest src={team.logo} size={big ? 36 : 26} />
-        <TeamLink
-          side={team}
-          className={`min-w-0 flex-1 truncate font-semibold ${big ? "text-xl" : ""} ${lost ? "text-muted" : ""}`}
-        />
+        <TeamLink side={team} className={`flex-1 font-semibold ${big ? "text-xl" : ""} ${lost ? "text-muted" : ""}`} />
         {scored && (
           <Score value={team.score} className={`${big ? "text-5xl" : "text-3xl"} ${lost ? "text-muted" : ""}`} />
         )}

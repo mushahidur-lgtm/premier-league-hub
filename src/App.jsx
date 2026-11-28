@@ -39,7 +39,7 @@ function useRoute() {
 function ClubPicker() {
   const { slug, setSlug } = useMyClub();
   return (
-    <label className="relative flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm">
+    <label className="relative flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md text-sm outline-accent max-md:has-[:focus-visible]:outline-3 max-md:has-[:focus-visible]:outline-solid">
       <span className="sr-only md:not-sr-only md:text-muted">My club</span>
       <Star aria-hidden="true" className={`size-5 md:hidden ${slug ? "fill-current text-accent" : ""}`} />
       <select

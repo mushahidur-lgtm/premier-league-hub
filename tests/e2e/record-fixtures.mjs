@@ -1,3 +1,7 @@
+// Not recorded here: fixtures/scoreboard-finished.json, one played day's scoreboard (with scorers), added by hand
+// for 2026-11-07, which mock.js and matchday.spec.js name. After re-recording, add a matching day for the new
+// recording (ESPN scoreboard?dates=YYYYMMDD, trimmed) and update both.
+//
 // Records the responses the end-to-end tests replay, into tests/e2e/fixtures/.
 //   node tests/e2e/record-fixtures.mjs
 // Only response bodies are saved (public ESPN data and this site's own news files), never headers,

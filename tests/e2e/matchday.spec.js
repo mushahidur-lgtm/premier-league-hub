@@ -119,3 +119,22 @@ test("table and clubs pages are reachable from the main navigation", async ({ pa
   await noOverflow(page);
   await axeClean(page);
 });
+
+test("home: the matchday slab and the fixtures share one scoreboard poll", async ({ page }) => {
+  const live = structuredClone(upcoming);
+  Object.assign(live.events[0].competitions[0].status.type, { state: "in", completed: false });
+  const requests = [];
+  await page.route(/\/scoreboard\?dates=/, (route) => {
+    requests.push(new URL(route.request().url()).searchParams.get("dates"));
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(live) });
+  });
+  await page.goto("./");
+  await expect(page.locator("section[aria-labelledby=fixtures-heading] li").first()).toBeVisible();
+  await expect(page.getByText("1 live now.")).toBeVisible();
+  const days = new Set(requests).size;
+  expect(requests).toHaveLength(days);
+  for (let minute = 1; minute <= 3; minute++) {
+    await page.clock.runFor(61_000);
+    await expect.poll(() => requests.length).toBe(days * (minute + 1));
+  }
+});

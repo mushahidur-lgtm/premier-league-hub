@@ -49,7 +49,7 @@ export function MatchRow({ m, now = Date.now(), showDate = false }) {
   return (
     <li className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-line py-2 last:border-0">
       <span className="flex min-w-0 items-center justify-end gap-2 text-right">
-        <TeamLink side={m.home} className="truncate font-semibold" />
+        <TeamLink side={m.home} className="justify-end font-semibold" />
         <Crest src={m.home.logo} />
       </span>
       <MiddleCell m={m}>
@@ -79,7 +79,7 @@ export function MatchRow({ m, now = Date.now(), showDate = false }) {
       </MiddleCell>
       <span className="flex min-w-0 items-center gap-2">
         <Crest src={m.away.logo} />
-        <TeamLink side={m.away} className="truncate font-semibold" />
+        <TeamLink side={m.away} className="font-semibold" />
       </span>
     </li>
   );
@@ -344,7 +344,7 @@ export function StoryList({ stories, now = Date.now() }) {
               href={s.lead.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-lg leading-snug font-semibold underline-offset-2 hover:underline"
+              className="block min-h-11 text-lg leading-snug font-semibold underline-offset-2 hover:underline"
             >
               {s.lead.title}
               <span className="sr-only"> (opens {s.lead.source} in a new tab)</span>
@@ -388,7 +388,7 @@ export function TransferList({ items, now = Date.now() }) {
                 href={s.lead.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="leading-snug font-semibold underline-offset-2 hover:underline"
+                className="block min-h-11 leading-snug font-semibold underline-offset-2 hover:underline"
               >
                 {s.lead.title}
                 <span className="sr-only"> (opens {s.lead.source} in a new tab)</span>
