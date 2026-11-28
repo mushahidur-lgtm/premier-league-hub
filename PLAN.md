@@ -791,3 +791,51 @@ with a mocked newer `version.json` (on the live site the reload revalidated stra
 `noImplicitAny`, deferred majors and v1 open issues 3–10 as before.
 
 Next recommended: **Phase 12 (personalisation)**, the one phase of the v2 brief not yet built.
+
+## Version 3: matchday, Fantasy, player analytics and design (from 2026-11-28)
+
+One request covering the whole redesign, so its phases run in one session (overrides "one phase per session").
+**Nothing is pushed or deployed and no CI schedule changes without the owner's approval** (overrides the
+push-at-end-of-phase rule).
+
+### Survey
+
+- Works and stays: every v1/v2 route, the caching and last-good copy, FPL players / assistant / compare, match
+  timeline, pitch layout (`lib/pitch.js`), injury cross-check (rule 3).
+- Weak: no page for matchday (fixtures are a column on the home page); match centre is one long column with the
+  line-ups as small SVG pictures; no Fantasy squad; player profile is a form-like list with no charts; the header
+  wraps on phones and has no route to Table, Matches, Clubs or Players.
+- Data limits: ESPN's game log has **no per-match minutes**; ESPN has few player photos; gameweek numbers are FPL's
+  only. ESPN's scoreboard does carry scorers and cards (`competitions[0].details`), so no extra requests are needed.
+- Baseline screenshots (1440, 768, 375): `review/baseline/` (git-ignored; `REVIEW=<name> npx playwright test review`).
+
+### Design
+
+- Colour: chalk `#f6f7f4` and white in light; deep charcoal `#101214` / `#191d20` in dark; turf `#14532d` primary;
+  bright green `#35e08a` for live (a fill or dot with dark text; darker/lighter variant as text); slate secondary;
+  unchanged win / draw / loss / warning meanings.
+- Type: Barlow Condensed for scores, numbers, countdowns, standings and page titles; Barlow for everything read.
+- One loud element: the **scoreboard**, a charcoal slab in both themes (match hero, live cards, gameweek header,
+  player hero). The second is the **pitch** (line-ups and squad builder). Everything else stays flat and quiet:
+  rules and spacing before boxes, 4–8 px radii, no gradients except turf mowing bands.
+- Navigation: one strip under the brand (Home, Matches, Table, Clubs, Players, Statistics, Fantasy), scrolling
+  sideways on phones. Hash routes `#/matches?gw=`, `#/table`, `#/clubs`; Players is `#/stats?view=players`.
+
+### Phases
+
+- [x] A. Inspect, baseline screenshots, this plan
+- [ ] B. Design system and global UI (tokens, header, nav, Table and Clubs pages, cards)
+- [ ] C. Matchday (`#/matches`) and match centre
+- [ ] D. Fantasy: dashboard, squad builder, transfer planner, fixture difficulty, insights
+- [ ] E. Player profile, charts and comparison
+- [ ] F. Responsive pass at 1440, 1280, 768, 375
+- [ ] G. Playwright and accessibility
+- [ ] H. README, screenshots, final QA
+
+### Prompt corrections (v3)
+
+- "Seven substitutes" contradicts a 15-player squad with 11 starting. FPL's settings (checked 2026-11-28:
+  `squad_squadsize` 15, `squad_squadplay` 11) give **four** substitutes; the builder follows FPL.
+- Formation limits come from FPL's `element_types` (`squad_min_play` / `squad_max_play`), added to `fpl.json`.
+- A minutes-per-match trend can't be drawn: ESPN's game log gives no minutes and FPL's per-match history needs one
+  request per player. Shown as unavailable, never derived.

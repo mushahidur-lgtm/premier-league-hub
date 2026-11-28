@@ -34,3 +34,6 @@ Thumbs.db
 
 # Personal export of Claude Code prompts (node prompt/export-prompts.mjs); never published
 prompt/
+
+# Design review screenshots (REVIEW=<name>), local only
+review/
