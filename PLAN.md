@@ -836,12 +836,19 @@ push-at-end-of-phase rule).
 
 Done: matchday page and rebuilt match centre; Fantasy planner, transfers, fixture difficulty and insights; player
 profiles with charts and a Fantasy panel; richer comparison; new navigation, Table and Clubs pages; responsive and
-accessibility spec. Not pushed or deployed: waiting for the owner's approval.
+accessibility spec.
+
+Deployed 2026-11-28 with the owner's approval (pushed to both remotes at 60c35ab; pipeline 3126958771, `test` 77 s +
+`pages` 48 s). Live check: `version.json` is 60c35abb; `fpl.json` carries the formation limits; no overflow or
+error panels on the main routes at 1440 and 375 px. During Gameweek 12, with Leeds v Coventry in play, the matchday
+cards showed LIVE, clock and scorers, and the match centre refetched 60 s after loading (clock 72' to 73'), with no
+console errors in a normal browser. ESPN answers a headless Chrome with 403 and no CORS header, so an unmocked headless
+check of the live site logs CORS errors that visitors don't get.
 
 Outstanding:
 
 - Per-match minutes (and so a minutes trend) aren't available from the sources used.
-- Live states are tested with altered recordings only; no match was in play during this work.
+- The automated live-state tests use altered recordings; one real match was checked by hand after the deploy.
 - The planner doesn't model FPL's free-transfer count, points hits, chips or bench order.
 - The squad is per browser: no sync, export or import.
 - A carried-over older `fpl.json` lacks the formation limits; the planner then says it is unavailable.
