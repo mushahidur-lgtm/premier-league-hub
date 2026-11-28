@@ -56,6 +56,9 @@ export function profileCards(player, fpl) {
     { key: "shotsOnTarget", label: "Shots on target", value: raw("shotsOnTarget") },
     { key: "goalsPer90", label: "Goals per 90", value: get("goalsPer90") },
     { key: "assistsPer90", label: "Assists per 90", value: get("assistsPer90") },
+    { key: "foulsSuffered", label: "Fouls won", value: raw("foulsSuffered") },
+    { key: "foulsCommitted", label: "Fouls committed", value: raw("foulsCommitted") },
+    { key: "offsides", label: "Offsides", value: raw("offsides") },
     ...cards,
   ];
 }

@@ -13,6 +13,9 @@ describe("profile cards", () => {
     expect(value(cards, "goalsPer90")).toBe(0.3);
     expect(value(cards, "assistsPer90")).toBe(0);
     expect(value(cards, "totalShots")).toBeNull();
+    // Every figure the profile showed before the redesign is still there.
+    for (const key of ["foulsSuffered", "foulsCommitted", "offsides", "yellowCards", "redCards"])
+      expect(cards.map((c) => c.key)).toContain(key);
     expect(value(profileCards(outfield, null), "goalsPer90")).toBeNull();
     expect(value(profileCards(null, null), "starts")).toBeNull();
   });
