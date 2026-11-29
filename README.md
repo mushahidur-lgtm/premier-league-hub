@@ -117,8 +117,10 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | `npm run e2e:record`          | Re-record the e2e fixtures from the live APIs                            |
 | `npm run screenshots`         | Retake `docs/screenshots/*.png` and the Open Graph image `public/og.png` |
 | `node scripts/fetch-data.mjs` | Fetch news feeds and squads into `public/data/`                          |
+| `npm run check`               | Lint, typecheck, unit tests, build and format check                      |
+| `npm run smoke`               | Check the live site's build and data files (CI runs it after each push)  |
 
-Before every commit: `npm run lint && npm run typecheck && npm test && npm run build`.
+Before every commit: `npm run check`.
 
 ## Data
 
@@ -188,7 +190,8 @@ Phase 5, before the league data, which adds about 3 s of fetching):
 | Push to `main`                 | `test`+`pages` | 66 s + 31 s (pipeline 3092042523) | 2 min       |
 | Scheduled refresh (pages only) | `pages`        | 31 s (pipeline 3091321718)        | 1 min       |
 
-The budget rounds up generously for cache misses, slow runners and feeds that hit the 15 s timeout.
+The budget rounds up generously for cache misses, slow runners and feeds that hit the 15 s timeout. Pushes also run
+the `smoke` job after the deploy (no install, a few requests): budget 1 more minute, so **3 minutes a push**.
 
 | Schedule          | Runs a month (× 30.4 days) | Scheduled minutes | Left for pushes (of 300) | Pushes that allows |
 | ----------------- | -------------------------- | ----------------- | ------------------------ | ------------------ |
@@ -198,8 +201,8 @@ The budget rounds up generously for cache misses, slow runners and feeds that hi
 | Every 6 hours     | 4 × 30.4 = 122             | 122               | 178                      | ~89                |
 
 **Choice: every 4 hours** (cron `0 */4 * * *`, America/Toronto: 00:00, 04:00, 08:00, 12:00, 16:00, 20:00). It keeps
-news under four hours old and leaves room for about 58 pushes a month. Every job is budgeted at a full minute or more, so
-the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 2 = 60 is about 243 a month.
+news under four hours old and left room for about 58 pushes a month (about 39 with `smoke`). Every job is budgeted at a full minute or more, so
+the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 3 = 90 is about 273 a month.
 
 ## Dependencies
 

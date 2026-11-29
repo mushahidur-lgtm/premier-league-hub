@@ -16,6 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run format:check",
+    "smoke": "node scripts/smoke.mjs",
     "e2e": "playwright test",
     "e2e:record": "node tests/e2e/record-fixtures.mjs",
     "screenshots": "node scripts/screenshots.mjs",

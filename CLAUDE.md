@@ -35,9 +35,11 @@ npm run typecheck             # tsc over every `// @ts-check` file (strictNullCh
 npm run lint                  # eslint .
 npm run format                # prettier --write .  (format:check verifies)
 node scripts/fetch-data.mjs   # writes public/data/news.json, meta.json, league.json
+npm run check                 # lint, typecheck, tests, build and format check
+npm run smoke                 # checks the live site's build and data files
 ```
 
-Before every commit: `npm run lint && npm run typecheck && npm test && npm run build`.
+Before every commit: `npm run check`.
 
 ## Conventions
 
@@ -91,6 +93,6 @@ Before every commit: `npm run lint && npm run typecheck && npm test && npm run b
 
 ## CI (GitLab)
 
-`node:22-alpine`; stages `test` → `deploy`; `pages` job = fetch-data → build → `mv dist public`; runs on the default
+`node:22-alpine`; stages `test` → `deploy` → `verify` (`smoke`: pushes only, warns if the data is degraded); `pages` job = fetch-data → build → `mv dist public`; runs on the default
 branch and on schedules. Lint + unit tests on MRs and the default branch. **No Playwright in CI.** Budget: under ~300 of
 the 400 free CI minutes a month, including pushes; schedule timezone America/Toronto.

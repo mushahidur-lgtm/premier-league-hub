@@ -3,6 +3,7 @@ image: node:22-alpine
 stages:
   - test
   - deploy
+  - verify
 
 cache:
   key:
@@ -47,3 +48,19 @@ pages:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "schedule"
+
+# After a push has deployed: is this commit the build being served, and do the data files load? No browser and
+# nothing to install. Not on schedules, to keep within the CI minutes budget. Exit 2 (data degraded) is a warning.
+smoke:
+  stage: verify
+  cache: []
+  variables:
+    GIT_DEPTH: "1"
+  script:
+    - node scripts/smoke.mjs
+  allow_failure:
+    exit_codes: 2
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
