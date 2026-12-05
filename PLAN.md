@@ -861,3 +861,12 @@ Outstanding:
 - Formation limits come from FPL's `element_types` (`squad_min_play` / `squad_max_play`), added to `fpl.json`.
 - A minutes-per-match trend can't be drawn: ESPN's game log gives no minutes and FPL's per-match history needs one
   request per player. Shown as unavailable, never derived.
+
+## Goal and full-time celebrations (2026-12-05)
+
+- [x] `src/lib/celebrate.js`: tracker (`observe`) detects new goals and finished matches; unit-tested
+- [x] `components/Celebration.jsx`: queue hook + overlay (CSS only, reduced-motion aware), wired into `MatchdayPage` and `MatchPage`
+- Limits: the scoreboard's goal details carry no ESPN play id, so goals are deduplicated by per-side goal count
+  (`matchId:side:n`); the summary's key events have ids, but both sources share one tracker. A match not seen for
+  4 minutes is re-baselined silently; the tracker is in memory, so a browser refresh re-baselines too. Home does not
+  celebrate (Match Day and Match Centre only). Abandoned/suspended are recognised from ESPN's status text only.

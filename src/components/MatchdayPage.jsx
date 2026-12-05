@@ -7,6 +7,7 @@ import { blankAndDouble, dateRange, groupMatches } from "../lib/matchday.js";
 import { toHash } from "../lib/route.js";
 import { matchKey } from "./blocks.jsx";
 import { FilterButtons, GameweekPicker, GameweekSources, useGameweekMatches } from "./league.jsx";
+import { CelebrationLayer, useCelebrations } from "./Celebration.jsx";
 import { MatchCard } from "./MatchCard.jsx";
 import { Board, Section } from "./ui.jsx";
 
@@ -95,6 +96,10 @@ function Week({ league, gameweek, onPick }) {
   const filter = chosen.gameweek === gameweek ? chosen.filter : "all";
   const setFilter = (next) => setChosen({ gameweek, filter: next });
   const { days, scores, dated, undated } = useGameweekMatches(league, gameweek, { poll: true });
+  const celebration = useCelebrations(dated, {
+    fresh: !scores.stale && scores.status !== "error",
+    at: scores.savedAt?.getTime(),
+  });
   const now = Date.now();
   const counts = filterCounts(dated, now);
   const groups = groupMatches(dated, now);
@@ -107,6 +112,7 @@ function Week({ league, gameweek, onPick }) {
   );
   return (
     <div className="space-y-6">
+      <CelebrationLayer {...celebration} />
       <Header league={league} gameweek={gameweek} groups={groups} dated={dated} onPick={onPick} />
       {(blank.length > 0 || double.length > 0) && (
         <div className="space-y-1 rounded-md border border-line bg-surface p-3">

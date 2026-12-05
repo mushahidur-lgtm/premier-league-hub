@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Component tests compile JSX like the app does (automatic runtime).
+  esbuild: { jsx: "automatic" },
   test: {
     environment: "jsdom",
     include: ["tests/unit/**/*.test.{js,jsx}"],

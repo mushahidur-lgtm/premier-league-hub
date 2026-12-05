@@ -211,3 +211,90 @@ main[tabindex="-1"]:focus {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Goal and full-time celebrations (components/Celebration.jsx). Without motion the card simply shows, still. */
+.cele-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cele-confetti span {
+  position: absolute;
+  top: -5%;
+  width: 0.6rem;
+  height: 1rem;
+  border-radius: 1px;
+  opacity: 0;
+}
+.cele-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  box-shadow: inset 0 0 14vmin 2vmin var(--cele-tint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cele-root {
+    animation: cele-out 0.5s ease-in calc(var(--cele-ms) - 0.5s) both;
+  }
+  .cele-flash {
+    animation: cele-flash 0.7s ease-out both;
+  }
+  .cele-card {
+    animation: cele-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  .cele-title {
+    animation: cele-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 0.1s both;
+  }
+  .cele-bump {
+    animation: cele-bump 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+  }
+  .cele-confetti span {
+    animation-name: cele-fall;
+    animation-timing-function: ease-in;
+    animation-fill-mode: both;
+  }
+}
+@keyframes cele-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes cele-in {
+  from {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(0.85);
+  }
+}
+@keyframes cele-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+@keyframes cele-bump {
+  0% {
+    transform: scale(2);
+    color: var(--cele-tint);
+  }
+}
+@keyframes cele-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cele-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 75vh) rotate(var(--turn));
+  }
+}

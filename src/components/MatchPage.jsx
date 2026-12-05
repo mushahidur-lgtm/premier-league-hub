@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { clubByEspnId } from "../config/clubs.js";
 import { readableOn } from "../lib/accent.js";
+import { matchFromSummary } from "../lib/celebrate.js";
 import { useLivePoll, useSource } from "../lib/data.js";
 import { fmtDate, fmtKick, fmtLongDay, fmtTime, tzShort } from "../lib/format.js";
 import { bySide, headToHeadRecord, isLive, LIVE_POLL_MS, relatedStories, settledOnPenalties } from "../lib/match.js";
@@ -9,6 +10,7 @@ import { layoutLineup } from "../lib/pitch.js";
 import { toHash } from "../lib/route.js";
 import { titleFor } from "../lib/titles.js";
 import { StoryList } from "./blocks.jsx";
+import { CelebrationLayer, useCelebrations } from "./Celebration.jsx";
 import { LivePill, Score, Scorers } from "./MatchCard.jsx";
 import { NamePlate, Pitch, Shirt } from "./Pitch.jsx";
 import { Board, Countdown, Crest, FreshnessLine, Section, TeamLink, useStories, useTitle } from "./ui.jsx";
@@ -593,6 +595,14 @@ export default function MatchPage({ eventId }) {
   const live = isLive(status);
   // Live data: while the match is in play the summary is fetched again every minute (tab visible).
   useLivePoll(summary.reload, live, LIVE_POLL_MS);
+  const observed = useMemo(() => {
+    const m = matchFromSummary(summary.data);
+    return m ? [m] : [];
+  }, [summary.data]);
+  const celebration = useCelebrations(observed, {
+    fresh: !summary.stale && summary.status !== "error",
+    at: summary.savedAt?.getTime(),
+  });
   const news = useSource(match ? "news" : null);
   const stories = useStories(news.data);
   const name = match ? `${match.home.short} v ${match.away.short}` : null;
@@ -608,6 +618,7 @@ export default function MatchPage({ eventId }) {
 
   return (
     <div className="space-y-8">
+      <CelebrationLayer {...celebration} />
       <h1 className="sr-only">{match?.date ? `${name}, ${fmtKick(match.date)}` : (name ?? "Match centre")}</h1>
       <Section
         id="match-heading"
