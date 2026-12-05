@@ -892,7 +892,7 @@ Outstanding:
 
 ## Match Day centre (2026-12-05)
 
-Built in the order summary, pins, live wall, events list; no new polling, provider or dependency (shared ESPN scoreboard poll only). Not deployed.
+Built in the order summary, pins, live wall, events list; no new polling, provider or dependency (shared ESPN scoreboard poll only). Commit `e2e3a80`; deployed (GitLab pipeline 3158366671).
 
 - [x] **Gameweek summary** (`GameweekSummary.jsx`, `classifyMatch`/`summariseGameweek` in `lib/matchday.js`): played, live, remaining, goals, draws, home/away wins. Played needs a reliable completed status; live goals are counted apart; postponed, cancelled, abandoned and unknown count in none of the three.
 - [x] **Pinned matches** (`lib/pins.js`, `Pins.jsx`): `localStorage` key `plh-pinned-matches-v1`, `{version:1, pins:[{id, fplId, home, away, gw, kickoff, pinnedAt, ended}]}`, max 50. Upcoming and live pins never expire; completed/postponed/cancelled pins expire 7 days after first observed (stamp never reset by visits); a match missing from the data is kept; invalid storage reads as empty. Pins appear on Match Day and Match Centre only.
@@ -907,7 +907,7 @@ Remaining: verify against a real live gameweek; push/deploy only on the owner's 
 
 ### Match Day centre: final QA round (2026-12-05)
 
-Corrective only; nothing committed, pushed or deployed in this round.
+Corrective only. Commit `cd570d6` (pushed to GitLab and GitHub).
 
 - [x] **Remaining fixed.** `classifyMatch` has a new status `awaiting`: kick-off reached (`now >= kickoff`) but ESPN still says "scheduled". The old 3.5 h grace that kept such matches in Remaining is gone. Remaining = kick-off still in the future; awaiting matches are in no summary figure and get their own count and note. Live and Completed still need ESPN's status (never time or a score alone). Missing or invalid kick-off = unknown. `groupOfMatch` has a fifth group `awaiting`, shown as its own "Awaiting status" section with an "Awaiting status" / "Result not confirmed" label, never in two sections. Home's "to play" count still includes them (unchanged behaviour).
 - [x] **Event order.** ESPN's scoreboard goal/card `details` carry no timestamp; the match centre summary's `keyEvents` carry an ISO `wallclock`. The summary parser now exposes it as `at` (ms; `CACHE_VERSION` bumped to 6). When every event has `at` the list sorts by it (ties: minute, then key); otherwise by match minute, and the footnote says so ("across matches this is not exact clock order"). Nothing is invented.
@@ -916,6 +916,14 @@ Corrective only; nothing committed, pushed or deployed in this round.
 - [x] **Pins:** a visible note at the 50-pin cap ("Pinning another removes the oldest pin"); awaiting counts as active for expiry. Other pin rules were already covered.
 - [x] **Celebrations:** unchanged. Tests added for three simultaneous live matches in one look and for the match centre hand-over; no repeat.
 - Tests: `npm run check` (lint, typecheck, 43 files / 814 unit tests, build, format) passes; Playwright at `--workers=3`: 192 passed. At the default 6 workers the machine is overloaded and unrelated visibility waits can time out; the old statistics flake (site.spec.js:209, tablet) did not reproduce in 12 stress runs.
-- GitLab: pipeline 3158366671 for `e2e3a80` succeeded and the live site serves that build.
 
-Release blockers: none known. The fixes in this round are uncommitted.
+### Deployment record (2026-12-05)
+
+| Revision                  | Commit    | GitLab pipeline     | Live site                       |
+| ------------------------- | --------- | ------------------- | ------------------------------- |
+| Original Match Day centre | `e2e3a80` | 3158366671, success | superseded                      |
+| Corrective QA round       | `cd570d6` | 3158497946, success | `version.json` build `cd570d66` |
+
+GitHub `main` and GitLab `origin/main` were both at `cd570d6` when checked; `npm run smoke` against the live site passed. Production smoke test (headless Chromium at 1440, 768 and 375 px, real ESPN data fetched by Node, and the scoreboard altered in the browser to give one awaiting and one live fixture): Match Day, summary, Pinned matches, awaiting section, live wall, Remaining equal to the Coming up cards, no duplicate cards, events list, pin persistence after reload, no horizontal overflow, no console errors; the match centre loads with its pin button at all three widths. Not verified in production: real live matches, goal and full-time celebrations and live polling (no match was in play); those are covered by the mocked Playwright tests only. ESPN's CDN refuses headless Chrome's user agent (403, no CORS headers), so the headless run needed ESPN calls made by Node.
+
+Release blockers: none known.
