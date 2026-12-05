@@ -921,12 +921,12 @@ Corrective only. Commit `cd570d6` (pushed to GitLab and GitHub).
 
 Git state and deployment are separate facts.
 
-| Revision                  | Commit                   | On GitHub `main`        | On GitLab `main` | GitLab pipeline     | Live `version.json`         |
-| ------------------------- | ------------------------ | ----------------------- | ---------------- | ------------------- | --------------------------- |
-| Original Match Day centre | `e2e3a80`                | yes                     | yes              | 3158366671, success | superseded                  |
-| Corrective QA round       | `cd570d6`                | yes                     | yes              | 3158497946, success | build `cd570d66` (verified) |
-| Plan and prompts          | `d51cf52`                | local only when written | no               | none                | not live                    |
-| Home "to play" correction | uncommitted when written | no                      | no               | none                | not live                    |
+| Revision                                     | Commit (created 2026-12-05, local time) | On GitHub `main` | On GitLab `main` | GitLab pipeline                                  | Served `version.json`                           |
+| -------------------------------------------- | --------------------------------------- | ---------------- | ---------------- | ------------------------------------------------ | ----------------------------------------------- |
+| Original Match Day centre                    | `e2e3a80` (11:51)                       | yes              | yes              | 3158366671, success                              | superseded                                      |
+| Corrective QA round                          | `cd570d6` (14:43)                       | yes              | yes              | 3158497946, success                              | superseded (was `cd570d66`)                     |
+| Plan record and task prompts                 | `d51cf52` (14:57)                       | yes              | yes              | no pipeline of its own; shipped in 3158593387    | included in the build below                     |
+| Home "to play" correction and stats test fix | `21b98a4` (15:34)                       | yes              | yes              | 3158593387, success (test, pages and smoke jobs) | `21b98a4b`, checked after the pipeline finished |
 
 Check before relying on this table: `git log origin/main github/main`, `glab ci list`, and `curl <site>/version.json`. A commit is deployed only when the pipeline for it succeeded and the served `version.json` build is its short SHA.
 
@@ -939,4 +939,4 @@ Release blockers: none known.
 - Home slab: "to play" counted awaiting fixtures; it now uses `summariseGameweek` ("N played, N to play, N awaiting status"). Tests: `matchday-ui.test.jsx` (CountsLine) and a home e2e that compares it with Match Day's Remaining.
 - Flaky statistics test (`site.spec.js:209`) had a real cause: Per 90 is driven by the address, so Playwright's `check()` saw the box not yet changed. Now `click()` + `toBeChecked()`; 45/45 under load, previously 3 failures in 45.
 - My own summary test read figures before live scores arrived; now uses retrying assertions.
-- Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed). These changes are uncommitted.
+- Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed, 48 skipped by design: the width-specific layout tests run on one project only). Committed as `21b98a4`, on GitHub and GitLab, deployed by pipeline 3158593387.
