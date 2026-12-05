@@ -180,6 +180,15 @@ describe("expiry", () => {
     expect(pins[0].ended).toBeNull();
   });
 
+  it("treats a match past kick-off that ESPN has not updated as still active, not ended", () => {
+    let pins = addPin([], done(), { now: NOW });
+    expect(pins[0].ended?.status).toBe("completed");
+    pins = syncPins(pins, [match({ date: new Date(NOW - 30 * 60e3) })], { now: NOW + 3600e3 });
+    expect(pins[0].ended).toBeNull();
+    const fresh = addPin([], match({ id: "9", fplId: 9, date: new Date(NOW - 30 * 60e3) }), { now: NOW });
+    expect(fresh[0].ended).toBeNull();
+  });
+
   it("leaves a pin whose match is missing from the data alone, and expires it by its own stamp", () => {
     let pins = addPin([], match(), { now: NOW });
     expect(syncPins(pins, [], { now: NOW + 100 * DAY })).toBe(pins);

@@ -112,8 +112,10 @@ export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinn
             <span className="font-semibold">Full time</span>
           ) : group === "postponed" ? (
             <span className="font-semibold text-warn">Postponed</span>
-          ) : phase === "unconfirmed" ? (
-            <span className="font-semibold text-warn">Result not confirmed</span>
+          ) : group === "awaiting" ? (
+            <span className="font-semibold text-warn">
+              {phase === "unconfirmed" ? "Result not confirmed" : "Awaiting status"}
+            </span>
           ) : m.date ? (
             <time dateTime={m.date.toISOString()} className="num text-2xl leading-none font-bold">
               {fmtTime(m.date)}

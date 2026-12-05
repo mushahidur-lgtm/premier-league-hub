@@ -168,3 +168,52 @@ describe("match centre key events", () => {
     expect(summaryAsEventsMatch({ match: null })).toBeNull();
   });
 });
+
+describe("ordering across matches: real timestamps when every event has one, match minutes otherwise", () => {
+  const withAt = (ms) => ({ at: ms });
+  const A = Date.parse("2026-11-21T14:10:00Z");
+
+  it("sorts by ESPN's time, not by match minute, when all events have one", () => {
+    // 75' in a match that kicked off early happened before 10' in a later match.
+    const early = live("1", 1, 0, [ev("359", "goal", "75'", "Early", withAt(A))], { date: new Date(T - 5400e3) });
+    const late = live("2", 0, 1, [ev("363", "goal", "10'", "Late", withAt(A + 600e3))]);
+    expect(liveEvents([early, late], T).events.map((e) => e.name)).toEqual(["Late", "Early"]);
+    expect(liveEvents([late, early], T).events.map((e) => e.name)).toEqual(["Late", "Early"]);
+  });
+
+  it("falls back to match minutes for the whole list when any event lacks a time, and never throws", () => {
+    const a = live("1", 1, 0, [ev("359", "goal", "75'", "Seventy-five", withAt(A))]);
+    const b = live("2", 0, 1, [ev("363", "goal", "10'", "Ten")]);
+    expect(liveEvents([a, b], T).events.map((e) => e.name)).toEqual(["Seventy-five", "Ten"]);
+    const bad = live("3", 1, 0, [ev("359", "goal", "5'", "Bad", { at: "x" })]);
+    expect(() => liveEvents([bad], T)).not.toThrow();
+    expect(liveEvents([bad], T).events[0].at).toBeNull();
+  });
+
+  it("orders events with identical times the same way every time (minute, then key)", () => {
+    const m = live("1", 2, 0, [
+      ev("359", "goal", "20'", "Second", withAt(A)),
+      ev("359", "goal", "10'", "First", withAt(A)),
+    ]);
+    const once = eventsForMatch(m).map((e) => e.name);
+    expect(once).toEqual(["Second", "First"]);
+    const reversed = { ...m, details: [...m.details].reverse() };
+    expect(eventsForMatch(reversed).map((e) => e.name)).toEqual(once);
+  });
+
+  it("carries the summary's wallclock through to the events", () => {
+    const m = summaryAsEventsMatch({
+      match: live("1", 1, 0, []),
+      events: [{ id: "9", kind: "goal", minute: "5'", teamId: "359", primary: "A", at: A }],
+    });
+    expect(eventsForMatch(m)[0].at).toBe(A);
+  });
+});
+
+describe("wallclockMs", () => {
+  it("reads ESPN's ISO time and refuses anything else", async () => {
+    const { wallclockMs } = await import("../../src/lib/parsers.js");
+    expect(wallclockMs("2026-11-07T16:32:09Z")).toBe(Date.parse("2026-11-07T16:32:09Z"));
+    for (const v of [undefined, null, "", "soon", 12345, {}]) expect(wallclockMs(v)).toBeNull();
+  });
+});

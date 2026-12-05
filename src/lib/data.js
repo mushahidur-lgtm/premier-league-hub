@@ -267,7 +267,7 @@ export function loaderFor(key) {
  *   4: the match summary gained `timeline` and `h2h` (Phase 11).
  *   5: matches gained `details` (scorers, red cards); fpl.json rules gained the squad limits (v3).
  */
-export const CACHE_VERSION = 5;
+export const CACHE_VERSION = 6;
 export const CACHE_KEY = `plh-cache-v${CACHE_VERSION}`;
 const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
 

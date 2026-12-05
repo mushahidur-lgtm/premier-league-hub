@@ -904,3 +904,18 @@ Built in the order summary, pins, live wall, events list; no new polling, provid
 Limits: scoreboard goal details carry no ids (content keys used); own-goal/penalty/red/VAR-overturn samples absent from recorded fixtures; events are ordered by match minute across matches; only the selected gameweek is observed; ESPN gives no completion time, so first-observed time is used.
 
 Remaining: verify against a real live gameweek; push/deploy only on the owner's go-ahead.
+
+### Match Day centre: final QA round (2026-12-05)
+
+Corrective only; nothing committed, pushed or deployed in this round.
+
+- [x] **Remaining fixed.** `classifyMatch` has a new status `awaiting`: kick-off reached (`now >= kickoff`) but ESPN still says "scheduled". The old 3.5 h grace that kept such matches in Remaining is gone. Remaining = kick-off still in the future; awaiting matches are in no summary figure and get their own count and note. Live and Completed still need ESPN's status (never time or a score alone). Missing or invalid kick-off = unknown. `groupOfMatch` has a fifth group `awaiting`, shown as its own "Awaiting status" section with an "Awaiting status" / "Result not confirmed" label, never in two sections. Home's "to play" count still includes them (unchanged behaviour).
+- [x] **Event order.** ESPN's scoreboard goal/card `details` carry no timestamp; the match centre summary's `keyEvents` carry an ISO `wallclock`. The summary parser now exposes it as `at` (ms; `CACHE_VERSION` bumped to 6). When every event has `at` the list sorts by it (ties: minute, then key); otherwise by match minute, and the footnote says so ("across matches this is not exact clock order"). Nothing is invented.
+- [x] **Match centre events verified end to end** (`tests/e2e/matchcentre-events.spec.js`): goal and red card, expand/collapse, new event after a poll, identical polls add nothing, VAR-removed goal leaves the list and the next goal keeps its own team, empty and missing-field rows, Match Day and match centre agree and navigating back and forth never doubles the goal.
+- [x] **Layout decision:** keep Live now / Coming up / Awaiting status / Results / Postponed. Pinned matches lead every section; a card appears once. A single grid would lose the status distinction.
+- [x] **Pins:** a visible note at the 50-pin cap ("Pinning another removes the oldest pin"); awaiting counts as active for expiry. Other pin rules were already covered.
+- [x] **Celebrations:** unchanged. Tests added for three simultaneous live matches in one look and for the match centre hand-over; no repeat.
+- Tests: `npm run check` (lint, typecheck, 43 files / 814 unit tests, build, format) passes; Playwright at `--workers=3`: 192 passed. At the default 6 workers the machine is overloaded and unrelated visibility waits can time out; the old statistics flake (site.spec.js:209, tablet) did not reproduce in 12 stress runs.
+- GitLab: pipeline 3158366671 for `e2e3a80` succeeded and the live site serves that build.
+
+Release blockers: none known. The fixes in this round are uncommitted.

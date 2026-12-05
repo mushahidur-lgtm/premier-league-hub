@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MatchCard } from "../../src/components/MatchCard.jsx";
 import { PinButton, PinnedBar, usePins } from "../../src/components/Pins.jsx";
-import { addPin, getPins, PINS_KEY, resetPins } from "../../src/lib/pins.js";
+import { addPin, getPins, MAX_PINS, PINS_KEY, resetPins } from "../../src/lib/pins.js";
 import { isPinned } from "../../src/lib/pins.js";
 
 const NOW = Date.now();
@@ -90,5 +90,28 @@ describe("pinned bar", () => {
     act(() => screen.getByRole("button", { name: /^Unpin/ }).click());
     expect(getPins()).toHaveLength(1);
     expect(screen.queryByRole("link", { name: "Gameweek 4" })).toBeNull();
+  });
+
+  it("says so when the most pins allowed are in use, and not before", () => {
+    const many = (n) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: String(1000 + i),
+        fplId: null,
+        home: "A",
+        away: "B",
+        gw: null,
+        kickoff: null,
+        pinnedAt: i,
+        ended: null,
+      }));
+    localStorage.setItem(PINS_KEY, JSON.stringify({ version: 1, pins: many(MAX_PINS - 1) }));
+    resetPins();
+    const { unmount } = render(<PinnedBar matches={[]} />);
+    expect(screen.queryByText(/most matches allowed/)).toBeNull();
+    unmount();
+    localStorage.setItem(PINS_KEY, JSON.stringify({ version: 1, pins: many(MAX_PINS) }));
+    resetPins();
+    render(<PinnedBar matches={[]} />);
+    expect(screen.getByText(/most matches allowed \(50\)\. Pinning another removes the oldest pin/)).toBeTruthy();
   });
 });

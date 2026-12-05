@@ -379,6 +379,12 @@ function parseHeadToHead(json, eventId) {
     .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 }
 
+/** ESPN's ISO `wallclock` as milliseconds, or null when absent or not a date. @param {unknown} v */
+export function wallclockMs(v) {
+  const t = typeof v === "string" ? Date.parse(v) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
 export function parseSummary(json) {
   expectObject(json, "match summary");
   const header = json.header?.competitions?.[0];
@@ -461,6 +467,8 @@ export function parseSummary(json) {
           primary,
           secondary, // assist for goals (only when ESPN names one), player off for subs
           text: k.text,
+          // ESPN's real-world time of the event (ms), when it gives a valid one; the match minute is not a time.
+          at: wallclockMs(k.wallclock),
         },
       ];
     });

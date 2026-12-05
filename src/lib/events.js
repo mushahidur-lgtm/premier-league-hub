@@ -22,7 +22,7 @@ export const MAX_EVENTS = 20;
 
 /**
  * @typedef {{ key: string, matchId: string | null, home: string, away: string, kind: "goal" | "penalty" | "own-goal" | "red" | "var" | "score",
- *   side: "home" | "away" | null, team: string | null, name: string | null, minute: string | null, order: number,
+ *   side: "home" | "away" | null, team: string | null, name: string | null, minute: string | null, order: number, at: number | null,
  *   score: { home: number, away: number } | null, text: string | null, kickoff: number }} LiveEvent
  */
 
@@ -63,6 +63,7 @@ export function matchEvents(m) {
       name: kind === "var" ? null : d.name ? String(d.name) : null,
       minute,
       order: minute ? minuteValue(minute) : -1,
+      at: Number.isFinite(d.at) ? d.at : null,
       score: null,
       text: kind === "var" && d.text ? String(d.text) : null,
       kickoff,
@@ -98,6 +99,7 @@ export function matchEvents(m) {
           name: null,
           minute: null,
           order: Infinity,
+          at: null,
           score: null,
           text: null,
           kickoff,
@@ -109,12 +111,21 @@ export function matchEvents(m) {
 }
 
 /**
- * Newest first: score changes still awaiting details, then events by match minute (latest first), then events
- * with no minute. Across matches the minute is the match's own clock, so this is a match-minute order, not a
- * wall-clock one. Ties: later kick-off, then key.
+ * Newest first. When every event carries ESPN's real-world time (match centre key events do; the scoreboard's
+ * goal and card details do not) the order is by that time. Otherwise it is by match minute: score changes still
+ * awaiting details first, then events by minute (latest first), then events with no minute. Across matches the
+ * minute is the match's own clock, so that order is not exact chronology. Ties: later kick-off, then key.
  * @param {LiveEvent} a @param {LiveEvent} b
  */
-const newest = (a, b) => b.order - a.order || b.kickoff - a.kickoff || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+const byMinute = (a, b) => b.order - a.order || b.kickoff - a.kickoff || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+/** @param {LiveEvent} a @param {LiveEvent} b */
+const byTime = (a, b) => /** @type {number} */ (b.at) - /** @type {number} */ (a.at) || byMinute(a, b);
+
+/** True when the events are ordered by real timestamps rather than match minutes. @param {LiveEvent[]} list */
+export const isTimeOrdered = (list) => list.length > 0 && list.every((e) => e.at != null);
+
+/** Sorts in place. @param {LiveEvent[]} list */
+export const sortNewest = (list) => list.sort(isTimeOrdered(list) ? byTime : byMinute);
 
 /**
  * The events of matches in play and of matches that finished within the last few hours, newest first, at most
@@ -138,7 +149,7 @@ export function liveEvents(matches, now = Date.now(), limit = MAX_EVENTS) {
     const recent = status === "completed" && Number.isFinite(t) && now - t <= RECENT_MS;
     if (status === "live" || recent) all.push(...matchEvents(m));
   }
-  all.sort(newest);
+  sortNewest(all);
   return {
     events: all.slice(0, limit),
     total: all.length,
@@ -163,9 +174,10 @@ export function summaryAsEventsMatch(summary) {
       teamId: e.teamId,
       name: e.primary,
       text: e.text,
+      at: e.at,
     }));
   return { ...m, details };
 }
 
 /** One match's events, newest first. @param {any} m */
-export const eventsForMatch = (m) => matchEvents(m).sort(newest);
+export const eventsForMatch = (m) => sortNewest(matchEvents(m));

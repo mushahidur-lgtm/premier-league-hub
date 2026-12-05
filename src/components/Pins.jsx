@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { fmtDay } from "../lib/format.js";
 import {
   getPins,
+  MAX_PINS,
   getServerPins,
   splitPins,
   subscribePins,
@@ -67,6 +68,11 @@ export function PinnedBar({ matches }) {
         </p>
       ) : (
         <>
+          {pins.length >= MAX_PINS && (
+            <p className="text-muted">
+              You have pinned the most matches allowed ({MAX_PINS}). Pinning another removes the oldest pin.
+            </p>
+          )}
           {here > 0 && (
             <p className="text-muted">
               {here} pinned {here === 1 ? "match is" : "matches are"} listed first in {here === 1 ? "its" : "their"}{" "}

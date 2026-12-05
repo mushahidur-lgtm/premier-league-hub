@@ -163,7 +163,7 @@ export function MatchdaySummary({ league }) {
           </p>
           <p className="mt-1">
             {groups.live.length > 0 && <strong className="text-live-text">{groups.live.length} live now. </strong>}
-            {groups.completed.length} played, {groups.upcoming.length} to play
+            {groups.completed.length} played, {groups.upcoming.length + groups.awaiting.length} to play
             {scores.status === "error" ? " (live scores unavailable)" : ""}
           </p>
         </div>

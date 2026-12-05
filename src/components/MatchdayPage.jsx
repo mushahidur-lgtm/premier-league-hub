@@ -20,17 +20,24 @@ import { Board, Section } from "./ui.jsx";
 const GROUPS = [
   ["live", "Live now"],
   ["upcoming", "Coming up"],
+  ["awaiting", "Awaiting status"],
   ["completed", "Results"],
   ["postponed", "Postponed"],
 ];
-const SEGMENT = { completed: "bg-ink", live: "bg-live", upcoming: "bg-line", postponed: "bg-warn" };
+const SEGMENT = {
+  completed: "bg-ink",
+  live: "bg-live",
+  upcoming: "bg-line",
+  awaiting: "bg-warn/50",
+  postponed: "bg-warn",
+};
 
 /** Gameweek number, dates, counts and one segment per match, plus the way to the other gameweeks. */
 function Header({ league, gameweek, groups, dated, summary, scoresStatus, onPick }) {
   const info = league.gameweeks.find((g) => g.id === gameweek);
   const range = dateRange(dated);
   const standard = defaultGameweek(league.gameweeks);
-  const order = ["completed", "live", "upcoming", "postponed"];
+  const order = ["completed", "live", "upcoming", "awaiting", "postponed"];
   return (
     <Board className="rounded-lg p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

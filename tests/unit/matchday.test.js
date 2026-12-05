@@ -26,9 +26,11 @@ describe("grouping a gameweek", () => {
     match("pre", -5),
   ];
 
-  it("puts each match in one group; a passed kick-off without a result stays upcoming", () => {
+  it("puts each match in one group; a passed kick-off without a result waits for a status, apart from upcoming", () => {
     const g = groupMatches(list, NOW);
-    expect([g.live.length, g.upcoming.length, g.completed.length, g.postponed.length]).toEqual([1, 2, 1, 1]);
+    expect([g.live.length, g.upcoming.length, g.awaiting.length, g.completed.length, g.postponed.length]).toEqual([
+      1, 1, 1, 1, 1,
+    ]);
   });
 
   it("finds the first and last kick-off", () => {
@@ -135,7 +137,7 @@ describe("one status for a match", () => {
     expect(classifyMatch(m({ state: "post", completed: true }), T)).toBe("completed");
     expect(classifyMatch(m({ state: "in" }), T)).toBe("live");
     expect(classifyMatch(m(), T)).toBe("upcoming");
-    expect(classifyMatch(m({ date: at(-10) }), T)).toBe("upcoming"); // kicked off, ESPN not reporting yet
+    expect(classifyMatch(m({ date: at(-10) }), T)).toBe("awaiting"); // kicked off, ESPN not reporting yet
     expect(classifyMatch(m({ postponed: true, statusDetail: "Postponed" }), T)).toBe("postponed");
     expect(classifyMatch(m({ postponed: true, statusDetail: "Canceled" }), T)).toBe("cancelled");
     expect(classifyMatch(m({ state: "post", completed: true, statusDetail: "Abandoned" }), T)).toBe("abandoned");
@@ -145,7 +147,8 @@ describe("one status for a match", () => {
   it("is never 'completed' from a score alone, and never guesses a stale or undated match", () => {
     expect(classifyMatch(m({ state: "post", completed: false }), T)).toBe("unknown");
     expect(classifyMatch(m({ home: { score: 2 }, away: { score: 0 } }), T)).toBe("upcoming");
-    expect(classifyMatch(m({ date: at(-600) }), T)).toBe("unknown");
+    expect(classifyMatch(m({ date: at(-10), home: { score: 2 }, away: { score: 0 } }), T)).toBe("awaiting");
+    expect(classifyMatch(m({ date: at(-600) }), T)).toBe("awaiting");
     expect(classifyMatch(m({ date: null }), T)).toBe("unknown");
     expect(classifyMatch(null, T)).toBe("unknown");
   });
@@ -227,7 +230,7 @@ describe("gameweek summary", () => {
       [done("1", 1, 0, { statusDetail: "Abandoned" }), { id: "2", state: "pre", date: new Date(T - 600 * 60e3) }],
       T,
     );
-    expect(s).toMatchObject({ played: 0, live: 0, remaining: 0, goals: 0, abandoned: 1, unknown: 1 });
+    expect(s).toMatchObject({ played: 0, live: 0, remaining: 0, goals: 0, abandoned: 1, awaiting: 1 });
   });
 
   it("handles no matches and malformed entries", () => {
@@ -273,7 +276,70 @@ describe("order on the matchday page", () => {
   });
 
   it("copes with no matches and puts postponed matches last, apart", () => {
-    expect(orderMatches([], () => false, T)).toEqual({ live: [], upcoming: [], completed: [], postponed: [] });
+    expect(orderMatches([], () => false, T)).toEqual({
+      live: [],
+      upcoming: [],
+      awaiting: [],
+      completed: [],
+      postponed: [],
+    });
     expect(orderMatches([m("p", "pre", 0, { postponed: true })], () => true, T).postponed).toHaveLength(1);
+  });
+});
+
+describe("remaining means kick-off still to come", () => {
+  const T = Date.parse("2026-11-21T15:00:00Z");
+  const row = (id, date, extra = {}) => ({ id, state: "pre", completed: false, date, ...extra });
+  const min = (n) => new Date(T + n * 60e3);
+  const sum = (m) => summariseGameweek([m], T);
+
+  it("counts a future fixture as remaining", () => {
+    expect(classifyMatch(row("1", min(1)), T)).toBe("upcoming");
+    expect(sum(row("1", min(1)))).toMatchObject({ remaining: 1, awaiting: 0 });
+  });
+
+  it("does not count a fixture at or past kick-off with a stale 'scheduled' status as remaining", () => {
+    for (const offset of [0, -1, -60, -4 * 60, -48 * 60]) {
+      expect(classifyMatch(row("1", min(offset)), T)).toBe("awaiting");
+      expect(sum(row("1", min(offset)))).toMatchObject({ remaining: 0, awaiting: 1, live: 0, played: 0 });
+    }
+  });
+
+  it("is deterministic: the same instant gives the same answer whatever the machine's timezone", () => {
+    const iso = new Date("2026-11-21T15:30:00Z");
+    expect(classifyMatch(row("1", iso), Date.parse("2026-11-21T15:29:59Z"))).toBe("upcoming");
+    expect(classifyMatch(row("1", iso), Date.parse("2026-11-21T15:30:00Z"))).toBe("awaiting");
+  });
+
+  it("never turns 'awaiting' into live or completed from time or a score alone", () => {
+    const scored = row("1", min(-30), { home: { score: 1 }, away: { score: 0 } });
+    expect(classifyMatch(scored, T)).toBe("awaiting");
+    expect(sum(scored)).toMatchObject({ live: 0, played: 0, goals: 0 });
+  });
+
+  it("trusts ESPN for live, completed, postponed and cancelled", () => {
+    expect(classifyMatch(row("1", min(-30), { state: "in" }), T)).toBe("live");
+    expect(classifyMatch(row("1", min(-300), { state: "post", completed: true }), T)).toBe("completed");
+    expect(classifyMatch(row("1", min(-30), { postponed: true, statusDetail: "Postponed" }), T)).toBe("postponed");
+    expect(classifyMatch(row("1", min(-30), { postponed: true, statusDetail: "Canceled" }), T)).toBe("cancelled");
+  });
+
+  it("calls a fixture with a missing or invalid kick-off unknown, in no summary figure", () => {
+    for (const date of [null, undefined, new Date("not a date")]) {
+      expect(classifyMatch(row("1", date), T)).toBe("unknown");
+      expect(sum(row("1", date))).toMatchObject({ remaining: 0, awaiting: 0, live: 0, played: 0, unknown: 1 });
+    }
+  });
+
+  it("puts awaiting matches in their own group, pinned first, never in two groups", () => {
+    const list = [row("a", min(-5)), row("b", min(-90)), row("c", min(30)), row("d", min(-1), { state: "in" })];
+    const g = orderMatches(list, (x) => x.id === "b", T);
+    expect(g.awaiting.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(g.upcoming.map((x) => x.id)).toEqual(["c"]);
+    expect(g.live.map((x) => x.id)).toEqual(["d"]);
+    const ids = Object.values(g)
+      .flat()
+      .map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

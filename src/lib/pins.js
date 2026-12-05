@@ -98,7 +98,7 @@ const kickoffOf = (m) => (m?.date instanceof Date && Number.isFinite(m.date.getT
 function endState(m, now) {
   const s = classifyMatch(m, now);
   if (s === "completed" || s === "postponed" || s === "cancelled") return s;
-  return s === "live" || s === "upcoming" ? "active" : null;
+  return s === "live" || s === "upcoming" || s === "awaiting" ? "active" : null;
 }
 
 /**

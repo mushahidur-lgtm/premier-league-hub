@@ -8,13 +8,14 @@ import { matchPhase } from "./hero.js";
 /**
  * @typedef {{ kind: "goal" | "penalty" | "own-goal" | "red", minute: string, teamId: string,
  *   playerId: string | null, name: string | null }} MatchDetail
- * @typedef {"live" | "upcoming" | "completed" | "postponed"} Group
+ * @typedef {"live" | "upcoming" | "awaiting" | "completed" | "postponed"} Group
  */
 
 /** @param {any} m @param {number} now @returns {Group} */
 export function groupOfMatch(m, now) {
   const phase = matchPhase(m, now);
-  return phase === "live" || phase === "completed" || phase === "postponed" ? phase : "upcoming";
+  if (phase === "live" || phase === "completed" || phase === "postponed") return phase;
+  return phase === "kickoff-passed" || phase === "unconfirmed" ? "awaiting" : "upcoming";
 }
 
 /**
@@ -24,7 +25,7 @@ export function groupOfMatch(m, now) {
  */
 export function groupMatches(matches, now) {
   /** @type {Record<Group, any[]>} */
-  const out = { live: [], upcoming: [], completed: [], postponed: [] };
+  const out = { live: [], upcoming: [], awaiting: [], completed: [], postponed: [] };
   for (const m of matches) out[groupOfMatch(m, now)].push(m);
   return out;
 }
@@ -96,7 +97,7 @@ export function sideDetails(details, teamId) {
 /* ───────────────────────── One status for a match, and the gameweek summary ───────────────────────── */
 
 /**
- * @typedef {"completed" | "live" | "upcoming" | "postponed" | "cancelled" | "abandoned" | "unknown"} MatchStatus
+ * @typedef {"completed" | "live" | "upcoming" | "awaiting" | "postponed" | "cancelled" | "abandoned" | "unknown"} MatchStatus
  */
 
 const CANCELLED = /cancel/i;
@@ -126,7 +127,9 @@ export function classifyMatch(m, now = Date.now()) {
     return "completed";
   }
   const phase = matchPhase(m, now);
-  return phase === "upcoming" || phase === "kickoff-passed" ? "upcoming" : "unknown";
+  if (phase === "upcoming") return "upcoming";
+  // Kick-off has been reached but ESPN still says "scheduled": not remaining, not live, not finished.
+  return phase === "kickoff-passed" || phase === "unconfirmed" ? "awaiting" : "unknown";
 }
 
 const validScore = (/** @type {unknown} */ n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
@@ -146,6 +149,8 @@ export function summariseGameweek(matches, now = Date.now()) {
     played: 0,
     live: 0,
     remaining: 0,
+    /** Kick-off reached, ESPN has not yet said whether the match started. Not part of `remaining`. */
+    awaiting: 0,
     goals: 0,
     draws: 0,
     homeWins: 0,
@@ -189,6 +194,7 @@ export function summariseGameweek(matches, now = Date.now()) {
       out.live++;
       if (ok) out.liveGoals += m.home.score + m.away.score;
     } else if (status === "upcoming") out.remaining++;
+    else if (status === "awaiting") out.awaiting++;
     else out[status]++;
   }
   return out;

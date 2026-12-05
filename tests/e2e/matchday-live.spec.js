@@ -210,3 +210,68 @@ test("match day: reduced motion is respected and status never relies on colour a
   );
   expect(motion).toBe(0);
 });
+
+test("match day: a fixture past kick-off with no status is awaiting, not remaining, live or played", async ({
+  page,
+}) => {
+  const data = structuredClone(upcoming);
+  const stale = data.events.find((e) => e.shortName === "FUL @ MNC");
+  const started = new Date(Date.parse(RECORDED.recordedAt) - 30 * 60e3).toISOString();
+  stale.date = started;
+  stale.competitions[0].date = started;
+  await page.route(/\/scoreboard\?dates=/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }),
+  );
+  await page.goto("./#/matches");
+  const section = page.locator("section[aria-labelledby=group-awaiting]");
+  await expect(section.getByRole("heading", { name: "Awaiting status" })).toBeVisible();
+  const total = await page.getByRole("article").count();
+  const card = section.getByRole("article", { name: "Man City v Fulham" });
+  await expect(card.getByText("Awaiting status")).toBeVisible();
+  await expect(card.getByText(/^LIVE/)).toHaveCount(0);
+  // Never in two sections.
+  await expect(page.getByRole("article", { name: "Man City v Fulham" })).toHaveCount(1);
+  await expect(page.locator("section[aria-labelledby=group-upcoming] article")).toHaveCount(total - 1);
+  const remaining = await page
+    .locator("dl")
+    .filter({ hasText: "Remaining" })
+    .getByText("Remaining", { exact: true })
+    .locator("xpath=..")
+    .locator("dd")
+    .textContent();
+  expect(Number(remaining)).toBe(total - 1);
+  await expect(page.getByText(/1 match past kick-off and awaiting a status from ESPN/)).toBeVisible();
+  // Pinning it keeps it in its own section.
+  await card.getByRole("button", { name: "Pin Man City v Fulham" }).click();
+  await expect(section.getByRole("article", { name: "Man City v Fulham" })).toHaveAttribute("data-pinned", "true");
+  await noOverflow(page);
+  await axeClean(page);
+});
+
+test("match day: pinned matches lead their own section, live and upcoming alike", async ({ page }) => {
+  await serveLive(page);
+  await page.goto("./#/matches");
+  await expect(page.locator("section[aria-labelledby=group-upcoming] article").first()).toBeVisible();
+  const names = await page
+    .locator("section[aria-labelledby=group-upcoming] article")
+    .evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")));
+  const last = names.at(-1);
+  await page
+    .locator("section[aria-labelledby=group-upcoming]")
+    .getByRole("article", { name: last })
+    .getByRole("button", { name: /^Pin / })
+    .click();
+  await expect(page.locator("section[aria-labelledby=group-upcoming] article").first()).toHaveAccessibleName(last);
+  await page
+    .locator("section[aria-labelledby=group-live]")
+    .getByRole("article", { name: "Man City v Fulham" })
+    .getByRole("button", { name: /^Pin / })
+    .click();
+  await expect(page.locator("section[aria-labelledby=group-live] article").first()).toHaveAttribute(
+    "data-pinned",
+    "true",
+  );
+  // The same card never appears in two sections.
+  const all = await page.getByRole("article").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")));
+  expect(new Set(all).size).toBe(all.length);
+});

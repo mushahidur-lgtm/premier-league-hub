@@ -26,6 +26,10 @@ export function GameweekSummary({ summary, scoresStatus = "ok" }) {
       `${plural(summary.unscored, "finished match", "finished matches")} without a score: left out of goals, draws and wins.`,
     );
   if (summary.liveGoals > 0) notes.push(`${plural(summary.liveGoals, "goal")} in live matches, not included in Goals.`);
+  if (summary.awaiting > 0)
+    notes.push(
+      `${plural(summary.awaiting, "match", "matches")} past kick-off and awaiting a status from ESPN: not counted as remaining, live or played.`,
+    );
   const out = summary.postponed + summary.cancelled;
   if (out > 0) notes.push(`${plural(out, "match", "matches")} postponed or cancelled: not counted as played.`);
   const unsure = summary.abandoned + summary.unknown;

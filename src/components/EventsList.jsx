@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { MAX_EVENTS } from "../lib/events.js";
+import { isTimeOrdered, MAX_EVENTS } from "../lib/events.js";
 import { toHash } from "../lib/route.js";
 
 const LABEL = {
@@ -84,8 +84,13 @@ export function EventsList({
               ))}
             </ol>
             <p className="mt-1 text-sm text-muted">
-              Newest first, by match minute{total > MAX_EVENTS ? `; the latest ${MAX_EVENTS} of ${total} shown` : ""}.{" "}
-              From ESPN; a row with no minute or name means ESPN has not given one.
+              {isTimeOrdered(events)
+                ? "Newest first, by the time ESPN recorded"
+                : showMatch
+                  ? "Newest first, by match minute (across matches this is not exact clock order)"
+                  : "Newest first, by match minute"}
+              {total > MAX_EVENTS ? `; the latest ${MAX_EVENTS} of ${total} shown` : ""}. From ESPN; a row with no
+              minute or name means ESPN has not given one.
             </p>
           </>
         )}
