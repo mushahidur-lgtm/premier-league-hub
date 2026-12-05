@@ -870,3 +870,22 @@ Outstanding:
   (`matchId:side:n`); the summary's key events have ids, but both sources share one tracker. A match not seen for
   4 minutes is re-baselined silently; the tracker is in memory, so a browser refresh re-baselines too. Home does not
   celebrate (Match Day and Match Centre only). Abandoned/suspended are recognised from ESPN's status text only.
+
+### Celebrations: hardening round (2026-12-05)
+
+- [x] Full time also fires for a match last seen not finished (`pre` or `in`), including after a long gap such as a
+      hidden tab (up to 6 hours); a match first seen finished still never celebrates
+- [x] Penalty shootouts: a level score with valid, unequal shootout data names the winner and shows "win on
+      penalties (n–n)"; the match score is never combined with it; missing or level shootout data stays a draw
+- [x] Goals matched by ESPN event id when every listed goal has one (match centre), else by content (scoreboard);
+      the scorer is the first listed goal not yet celebrated, so a goal ESPN keeps listing after VAR is never
+      the next scorer; each celebration has its own sequence id (`matchId:goal:n`)
+- [x] Goal minute shows without a scorer's name; queue count never negative; dismissal by id; Escape dismisses
+- [x] Tests: unit (`celebrate`, `celebration-ui`) and Playwright `tests/e2e/celebration.spec.js` (mocked ESPN
+      summaries; 375, 768 and 1280 px; reduced motion; announcements; accessibility scan)
+- Updated limits: the 4-minute re-baseline now applies to goals only. Not handled: ESPN dropping an overturned
+  goal and listing a replacement before the score ever falls (the replacement is missed); a scorer or minute ESPN
+  edits mid-match can look like a new goal on the scoreboard (no ids). Shootouts were tested with synthetic data
+  only (the recorded fixtures have none). The e2e spec freezes the page clock so a card cannot expire mid-assertion
+  and resumes it for the accessibility scan.
+- Not yet seen on the live site: no match was in play when deployed, so a real celebration is unchecked.
