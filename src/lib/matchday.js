@@ -92,3 +92,137 @@ export function sideDetails(details, teamId) {
   }
   return out.sort((a, b) => Number(a.red) - Number(b.red));
 }
+
+/* ───────────────────────── One status for a match, and the gameweek summary ───────────────────────── */
+
+/**
+ * @typedef {"completed" | "live" | "upcoming" | "postponed" | "cancelled" | "abandoned" | "unknown"} MatchStatus
+ */
+
+const CANCELLED = /cancel/i;
+const ABANDONED = /abandon|suspend|forfeit|void/i;
+
+/**
+ * The one place a match's status is decided for counting and ordering. Never "completed" from a score alone: ESPN
+ * must say the match is finished (`state` "post", not flagged incomplete), or the row comes from FPL's finished flag.
+ *   completed   finished
+ *   live        in play
+ *   upcoming    not started, including a kick-off that has just passed with no status yet
+ *   postponed / cancelled   from ESPN's status text
+ *   abandoned   abandoned, suspended or forfeited: neither live, finished nor still to come
+ *   unknown     no usable status (a stale "scheduled" long after kick-off, no date)
+ * @param {any} m
+ * @param {number} [now]
+ * @returns {MatchStatus}
+ */
+export function classifyMatch(m, now = Date.now()) {
+  if (!m) return "unknown";
+  const text = String(m.statusDetail ?? "");
+  if (m.postponed) return CANCELLED.test(text) ? "cancelled" : "postponed";
+  if (m.state === "in") return ABANDONED.test(text) ? "abandoned" : "live";
+  if (m.state === "post") {
+    if (ABANDONED.test(text)) return "abandoned";
+    if (m.source !== "fpl" && m.completed === false) return "unknown";
+    return "completed";
+  }
+  const phase = matchPhase(m, now);
+  return phase === "upcoming" || phase === "kickoff-passed" ? "upcoming" : "unknown";
+}
+
+const validScore = (/** @type {unknown} */ n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
+/** A stable identity for a fixture: ESPN's event id, else FPL's fixture id. @param {any} m */
+const identity = (m) => m?.id ?? (m?.fplId != null ? `fpl-${m.fplId}` : null);
+
+/**
+ * Counts for a gameweek's matches. Played means finished, never "has a score"; live matches are counted apart and
+ * their goals kept in `liveGoals`, never mixed into `goals`; goals, draws and wins come only from finished matches
+ * with two valid scores. A fixture seen twice (same identity) is counted once.
+ * @param {any[]} matches
+ * @param {number} [now]
+ */
+export function summariseGameweek(matches, now = Date.now()) {
+  const out = {
+    total: 0,
+    played: 0,
+    live: 0,
+    remaining: 0,
+    goals: 0,
+    draws: 0,
+    homeWins: 0,
+    awayWins: 0,
+    /** Finished matches with two valid scores: the ones `goals`, `draws` and the wins are drawn from. */
+    scored: 0,
+    /** Finished matches whose score is missing or invalid. */
+    unscored: 0,
+    /** Finished matches whose result comes from FPL, not ESPN. */
+    fromFpl: 0,
+    /** Goals in matches in play now (valid scores only), kept apart from `goals`. */
+    liveGoals: 0,
+    postponed: 0,
+    cancelled: 0,
+    abandoned: 0,
+    unknown: 0,
+  };
+  const seen = new Set();
+  for (const m of matches ?? []) {
+    const id = identity(m);
+    if (id != null) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    out.total++;
+    const status = classifyMatch(m, now);
+    const ok = validScore(m?.home?.score) && validScore(m?.away?.score);
+    if (status === "completed") {
+      out.played++;
+      if (m.source === "fpl") out.fromFpl++;
+      if (!ok) {
+        out.unscored++;
+        continue;
+      }
+      out.scored++;
+      out.goals += m.home.score + m.away.score;
+      if (m.home.score === m.away.score) out.draws++;
+      else if (m.home.score > m.away.score) out.homeWins++;
+      else out.awayWins++;
+    } else if (status === "live") {
+      out.live++;
+      if (ok) out.liveGoals += m.home.score + m.away.score;
+    } else if (status === "upcoming") out.remaining++;
+    else out[status]++;
+  }
+  return out;
+}
+
+/* ───────────────────────── Order on the matchday page ───────────────────────── */
+
+const kickoffTime = (/** @type {any} */ m) => (Number.isFinite(m?.date?.getTime?.()) ? m.date.getTime() : Infinity);
+const tie = (/** @type {any} */ m) => String(m?.id ?? (m?.fplId != null ? `fpl-${m.fplId}` : ""));
+
+/**
+ * The matches in the order the page shows them: live, then upcoming, then finished, then postponed (the groups of
+ * `groupMatches`); inside each group pinned matches first, then by kick-off, then by id so the order never depends
+ * on how the provider happened to list them. Returns new arrays; the input is not changed.
+ * @param {any[]} matches
+ * @param {(m: any) => boolean} isPinned
+ * @param {number} [now]
+ * @returns {Record<Group, any[]>}
+ */
+export function orderMatches(matches, isPinned, now = Date.now()) {
+  const groups = groupMatches(matches ?? [], now);
+  /** @type {Map<any, boolean>} */
+  const pinned = new Map();
+  for (const m of matches ?? []) pinned.set(m, !!isPinned(m));
+  const order = (/** @type {any} */ a, /** @type {any} */ b) => {
+    const p = Number(pinned.get(b)) - Number(pinned.get(a));
+    if (p) return p;
+    const ta = kickoffTime(a);
+    const tb = kickoffTime(b);
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    const ia = tie(a);
+    const ib = tie(b);
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  };
+  for (const g of /** @type {Group[]} */ (Object.keys(groups))) groups[g] = [...groups[g]].sort(order);
+  return groups;
+}

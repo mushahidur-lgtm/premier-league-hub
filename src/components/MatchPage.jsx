@@ -11,8 +11,12 @@ import { toHash } from "../lib/route.js";
 import { titleFor } from "../lib/titles.js";
 import { StoryList } from "./blocks.jsx";
 import { CelebrationLayer, useCelebrations } from "./Celebration.jsx";
+import { EventsList } from "./EventsList.jsx";
+import { eventsForMatch, summaryAsEventsMatch } from "../lib/events.js";
 import { LivePill, Score, Scorers } from "./MatchCard.jsx";
 import { NamePlate, Pitch, Shirt } from "./Pitch.jsx";
+import { PinButton, usePins, useSyncPins } from "./Pins.jsx";
+import { isPinned } from "../lib/pins.js";
 import { Board, Countdown, Crest, FreshnessLine, Section, TeamLink, useStories, useTitle } from "./ui.jsx";
 
 const EVENT_LABEL = {
@@ -470,6 +474,10 @@ function RelatedNews({ stories, match }) {
 
 /** The match header: competition, status, both clubs, the score or kick-off, scorers and the venue. */
 function Scoreboard({ data, match, live }) {
+  const pins = usePins();
+  const pinned = isPinned(pins, match);
+  const watched = useMemo(() => [match], [match]);
+  useSyncPins(watched);
   const status = data.status;
   const done = status?.completed || match.state === "post";
   const scored = match.home.score != null && match.away.score != null && (live || done);
@@ -550,6 +558,9 @@ function Scoreboard({ data, match, live }) {
             .join(" · ")}
         </p>
       )}
+      <div className="mt-2 flex justify-center">
+        <PinButton match={match} pinned={pinned} labelled />
+      </div>
     </Board>
   );
 }
@@ -603,6 +614,10 @@ export default function MatchPage({ eventId }) {
     fresh: !summary.stale && summary.status !== "error",
     at: summary.savedAt?.getTime(),
   });
+  const keyEvents = useMemo(() => {
+    const m = summaryAsEventsMatch(summary.data);
+    return m ? eventsForMatch(m) : [];
+  }, [summary.data]);
   const news = useSource(match ? "news" : null);
   const stories = useStories(news.data);
   const name = match ? `${match.home.short} v ${match.away.short}` : null;
@@ -656,6 +671,15 @@ export default function MatchPage({ eventId }) {
           </div>
         )}
       </Section>
+
+      {summary.data?.match && (live || keyEvents.length > 0) && (
+        <EventsList
+          events={keyEvents}
+          title="Key events"
+          showMatch={false}
+          emptyText="No goals or red cards reported yet."
+        />
+      )}
 
       {summary.data && <SectionNav />}
 

@@ -64,7 +64,7 @@ function sideOf(m, side) {
 }
 
 /** Sort key for ESPN minutes: "45'+2'" -> 45.02, "90'+7'" -> 90.07, unknown -> Infinity. @param {string} minute */
-function minuteValue(minute) {
+export function minuteValue(minute) {
   const m = /(\d+)\s*'?\s*(?:\+\s*(\d+))?/.exec(minute ?? "");
   return m ? Number(m[1]) + Number(m[2] ?? 0) / 100 : Infinity;
 }
@@ -77,12 +77,12 @@ function goalsFor(/** @type {any} */ m, /** @type {string} */ teamId) {
 }
 
 /** A key per listed goal: ESPN's event id when there is one, else its content plus how many identical ones came before. @param {any[]} list */
-function goalKeys(list) {
+export function goalKeys(list) {
   /** @type {Map<string, number>} */
   const count = new Map();
   return list.map((g) => {
     if (g?.id != null) return `id:${g.id}`;
-    const base = `${g.kind}|${g.minute}|${g.name ?? ""}`;
+    const base = `${g?.kind}|${g?.minute}|${g?.name ?? ""}`;
     const n = count.get(base) ?? 0;
     count.set(base, n + 1);
     return `${base}#${n}`;

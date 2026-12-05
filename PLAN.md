@@ -889,3 +889,18 @@ Outstanding:
   only (the recorded fixtures have none). The e2e spec freezes the page clock so a card cannot expire mid-assertion
   and resumes it for the accessibility scan.
 - Not yet seen on the live site: no match was in play when deployed, so a real celebration is unchecked.
+
+## Match Day centre (2026-12-05)
+
+Built in the order summary, pins, live wall, events list; no new polling, provider or dependency (shared ESPN scoreboard poll only). Not deployed.
+
+- [x] **Gameweek summary** (`GameweekSummary.jsx`, `classifyMatch`/`summariseGameweek` in `lib/matchday.js`): played, live, remaining, goals, draws, home/away wins. Played needs a reliable completed status; live goals are counted apart; postponed, cancelled, abandoned and unknown count in none of the three.
+- [x] **Pinned matches** (`lib/pins.js`, `Pins.jsx`): `localStorage` key `plh-pinned-matches-v1`, `{version:1, pins:[{id, fplId, home, away, gw, kickoff, pinnedAt, ended}]}`, max 50. Upcoming and live pins never expire; completed/postponed/cancelled pins expire 7 days after first observed (stamp never reset by visits); a match missing from the data is kept; invalid storage reads as empty. Pins appear on Match Day and Match Centre only.
+- [x] **Live wall** (`LiveWall.jsx`, `orderMatches`): pinned live, other live, pinned upcoming, other upcoming, completed.
+- [x] **Latest events list** (`lib/events.js`, `EventsList.jsx`): stateless, rebuilt from scoreboard `details` each poll; collapsed by default (`aria-expanded`); Match Day and Match Centre ("Key events").
+- [x] **Celebrations**: `goalKeys`/`minuteValue` exported; tests for three simultaneous live matches and Match Day to Match Centre hand-over (no repeat). No tracker change needed.
+- Tests: 43 unit files / 800 tests; `tests/e2e/matchday-live.spec.js` (1440/1280/768/375, light and dark, axe, reduced motion, pin persistence and expiry). Full Playwright 170 passed, 1 load flake (statistics test, passes alone).
+
+Limits: scoreboard goal details carry no ids (content keys used); own-goal/penalty/red/VAR-overturn samples absent from recorded fixtures; events are ordered by match minute across matches; only the selected gameweek is observed; ESPN gives no completion time, so first-observed time is used.
+
+Remaining: verify against a real live gameweek; push/deploy only on the owner's go-ahead.

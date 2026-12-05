@@ -3,6 +3,7 @@ import { fmtKick, fmtTime, relDay } from "../lib/format.js";
 import { matchPhase } from "../lib/hero.js";
 import { groupOfMatch, sideDetails } from "../lib/matchday.js";
 import { toHash } from "../lib/route.js";
+import { PinButton } from "./Pins.jsx";
 import { Board, Countdown, Crest, TeamLink } from "./ui.jsx";
 
 /** The unmistakable live mark: bright green, dark text, the word and the clock when ESPN gives one. */
@@ -89,7 +90,7 @@ function TeamRow({ m, side, scored, lost, big }) {
 }
 
 /** One match on the matchday page. A match in play is a scoreboard slab; the others are plain cards. */
-export function MatchCard({ m, now = Date.now() }) {
+export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinnable = false }) {
   const group = groupOfMatch(m, now);
   const phase = matchPhase(m, now);
   const live = group === "live";
@@ -100,26 +101,30 @@ export function MatchCard({ m, now = Date.now() }) {
     <Frame
       {...(live ? { as: "article" } : {})}
       aria-label={title}
-      className={`flex min-w-0 flex-col rounded-lg border p-3 ${live ? "border-live" : "border-line bg-surface"}`}
+      data-pinned={pinned ? "true" : undefined}
+      className={`flex min-w-0 flex-col rounded-lg border p-3 ${live ? "border-live" : "border-line bg-surface"} ${pinned ? "border-l-4 border-l-accent" : ""}`}
     >
-      <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        {live ? (
-          <LivePill clock={m.clock} />
-        ) : group === "completed" ? (
-          <span className="font-semibold">Full time</span>
-        ) : group === "postponed" ? (
-          <span className="font-semibold text-warn">Postponed</span>
-        ) : phase === "unconfirmed" ? (
-          <span className="font-semibold text-warn">Result not confirmed</span>
-        ) : m.date ? (
-          <time dateTime={m.date.toISOString()} className="num text-2xl leading-none font-bold">
-            {fmtTime(m.date)}
-          </time>
-        ) : (
-          <span className="font-semibold">Date to be confirmed</span>
-        )}
-        <span className="text-muted">{m.date ? relDay(m.date, new Date(now)) : ""}</span>
-      </p>
+      <div className="flex items-start gap-1">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-sm">
+          {live ? (
+            <LivePill clock={m.clock} />
+          ) : group === "completed" ? (
+            <span className="font-semibold">Full time</span>
+          ) : group === "postponed" ? (
+            <span className="font-semibold text-warn">Postponed</span>
+          ) : phase === "unconfirmed" ? (
+            <span className="font-semibold text-warn">Result not confirmed</span>
+          ) : m.date ? (
+            <time dateTime={m.date.toISOString()} className="num text-2xl leading-none font-bold">
+              {fmtTime(m.date)}
+            </time>
+          ) : (
+            <span className="font-semibold">Date to be confirmed</span>
+          )}
+          <span className="text-muted">{m.date ? relDay(m.date, new Date(now)) : ""}</span>
+        </p>
+        {pinnable && m.id !== undefined && <PinButton match={m} gw={gw} pinned={pinned} />}
+      </div>
       <div className="mt-2 flex-1">
         {["home", "away"].map((side) => (
           <TeamRow

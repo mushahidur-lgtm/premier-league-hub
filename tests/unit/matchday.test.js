@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { blankAndDouble, dateRange, groupMatches, needsPolling, sideDetails } from "../../src/lib/matchday.js";
+import {
+  blankAndDouble,
+  classifyMatch,
+  dateRange,
+  groupMatches,
+  needsPolling,
+  orderMatches,
+  sideDetails,
+  summariseGameweek,
+} from "../../src/lib/matchday.js";
 import { parseEvent } from "../../src/lib/parsers.js";
 import { parseHash, toHash } from "../../src/lib/route.js";
 import { titleFor } from "../../src/lib/titles.js";
@@ -114,5 +123,157 @@ describe("matchday, table and clubs routes", () => {
     }
     expect(titleFor({ name: "table" })).toBe("Premier League table · Premier League Hub");
     expect(titleFor({ name: "matches", gw: 4 })).toBe("Gameweek 4 matches · Premier League Hub");
+  });
+});
+
+describe("one status for a match", () => {
+  const T = Date.parse("2026-11-21T15:00:00Z");
+  const at = (min) => new Date(T + min * 60e3);
+  const m = (extra) => ({ state: "pre", date: at(120), postponed: false, ...extra });
+
+  it("maps ESPN's states to the categories", () => {
+    expect(classifyMatch(m({ state: "post", completed: true }), T)).toBe("completed");
+    expect(classifyMatch(m({ state: "in" }), T)).toBe("live");
+    expect(classifyMatch(m(), T)).toBe("upcoming");
+    expect(classifyMatch(m({ date: at(-10) }), T)).toBe("upcoming"); // kicked off, ESPN not reporting yet
+    expect(classifyMatch(m({ postponed: true, statusDetail: "Postponed" }), T)).toBe("postponed");
+    expect(classifyMatch(m({ postponed: true, statusDetail: "Canceled" }), T)).toBe("cancelled");
+    expect(classifyMatch(m({ state: "post", completed: true, statusDetail: "Abandoned" }), T)).toBe("abandoned");
+    expect(classifyMatch(m({ state: "in", statusDetail: "Suspended" }), T)).toBe("abandoned");
+  });
+
+  it("is never 'completed' from a score alone, and never guesses a stale or undated match", () => {
+    expect(classifyMatch(m({ state: "post", completed: false }), T)).toBe("unknown");
+    expect(classifyMatch(m({ home: { score: 2 }, away: { score: 0 } }), T)).toBe("upcoming");
+    expect(classifyMatch(m({ date: at(-600) }), T)).toBe("unknown");
+    expect(classifyMatch(m({ date: null }), T)).toBe("unknown");
+    expect(classifyMatch(null, T)).toBe("unknown");
+  });
+
+  it("takes FPL's finished flag as finished, since FPL rows carry no ESPN 'completed'", () => {
+    expect(classifyMatch(m({ state: "post", source: "fpl" }), T)).toBe("completed");
+  });
+});
+
+describe("gameweek summary", () => {
+  const T = Date.parse("2026-11-21T15:00:00Z");
+  const done = (id, h, a, extra = {}) => ({
+    id,
+    state: "post",
+    completed: true,
+    date: new Date(T - 3600e3),
+    home: { score: h },
+    away: { score: a },
+    ...extra,
+  });
+
+  it("counts finished matches only for played, goals, draws and wins; live and upcoming apart", () => {
+    const s = summariseGameweek(
+      [
+        done("1", 2, 1),
+        done("2", 0, 0),
+        done("3", 1, 3),
+        { id: "4", state: "in", date: new Date(T - 1800e3), home: { score: 1 }, away: { score: 1 } },
+        { id: "5", state: "pre", date: new Date(T + 3600e3), home: { score: null }, away: { score: null } },
+        { id: "6", state: "pre", postponed: true, statusDetail: "Postponed", date: new Date(T) },
+        { id: "7", state: "pre", postponed: true, statusDetail: "Canceled", date: new Date(T) },
+      ],
+      T,
+    );
+    expect(s).toMatchObject({
+      total: 7,
+      played: 3,
+      live: 1,
+      remaining: 1,
+      goals: 7,
+      draws: 1,
+      homeWins: 1,
+      awayWins: 1,
+    });
+    expect(s).toMatchObject({ liveGoals: 2, postponed: 1, cancelled: 1, scored: 3, unscored: 0 });
+  });
+
+  it("does not count a score as played without a finished status, nor a finished match without scores as goals", () => {
+    const s = summariseGameweek(
+      [
+        { id: "1", state: "pre", date: new Date(T + 3600e3), home: { score: 3 }, away: { score: 0 } },
+        done("2", null, null),
+        done("3", 1, undefined),
+        done("4", -1, 2),
+        done("5", NaN, 2),
+        done("6", 1, 1),
+      ],
+      T,
+    );
+    expect(s).toMatchObject({ played: 5, remaining: 1, goals: 2, draws: 1, scored: 1, unscored: 4 });
+    for (const v of Object.values(s)) expect(Number.isFinite(v) && v >= 0).toBe(true);
+  });
+
+  it("counts a fixture once when the same identity appears twice, and keeps FPL rows apart", () => {
+    const s = summariseGameweek(
+      [
+        done("1", 1, 0),
+        done("1", 1, 0),
+        { ...done(null, 2, 2, { source: "fpl" }), fplId: 9 },
+        { ...done(null, 2, 2, { source: "fpl" }), fplId: 9 },
+      ],
+      T,
+    );
+    expect(s).toMatchObject({ total: 2, played: 2, fromFpl: 1, goals: 5 });
+  });
+
+  it("excludes abandoned and unconfirmed matches from every count", () => {
+    const s = summariseGameweek(
+      [done("1", 1, 0, { statusDetail: "Abandoned" }), { id: "2", state: "pre", date: new Date(T - 600 * 60e3) }],
+      T,
+    );
+    expect(s).toMatchObject({ played: 0, live: 0, remaining: 0, goals: 0, abandoned: 1, unknown: 1 });
+  });
+
+  it("handles no matches and malformed entries", () => {
+    expect(summariseGameweek([], T).total).toBe(0);
+    expect(summariseGameweek(undefined, T).total).toBe(0);
+    expect(() => summariseGameweek([null, {}, { id: "x" }], T)).not.toThrow();
+  });
+});
+
+describe("order on the matchday page", () => {
+  const T = Date.parse("2026-11-21T15:00:00Z");
+  const m = (id, state, minutes, extra = {}) => ({
+    id,
+    state,
+    postponed: false,
+    completed: state === "post",
+    date: minutes == null ? null : new Date(T + minutes * 60e3),
+    ...extra,
+  });
+
+  it("puts pinned live, other live, pinned upcoming, other upcoming, then finished", () => {
+    const list = [
+      m("done", "post", -300),
+      m("up2", "pre", 300),
+      m("live1", "in", -30),
+      m("up1", "pre", 200),
+      m("live2", "in", -20),
+      m("pinned-up", "pre", 400),
+    ];
+    const g = orderMatches(list, (x) => ["live2", "pinned-up"].includes(x.id), T);
+    expect(g.live.map((x) => x.id)).toEqual(["live2", "live1"]);
+    expect(g.upcoming.map((x) => x.id)).toEqual(["pinned-up", "up1", "up2"]);
+    expect(g.completed.map((x) => x.id)).toEqual(["done"]);
+  });
+
+  it("is deterministic when kick-offs are missing or equal, and does not change its input", () => {
+    const list = [m("b", "pre", null), m("a", "pre", null), m("d", "pre", 60), m("c", "pre", 60)];
+    const copy = [...list];
+    const g = orderMatches(list, () => false, T);
+    expect(g.upcoming.map((x) => x.id)).toEqual(["c", "d", "a", "b"]);
+    expect(list).toEqual(copy);
+    expect(orderMatches([...list].reverse(), () => false, T).upcoming.map((x) => x.id)).toEqual(["c", "d", "a", "b"]);
+  });
+
+  it("copes with no matches and puts postponed matches last, apart", () => {
+    expect(orderMatches([], () => false, T)).toEqual({ live: [], upcoming: [], completed: [], postponed: [] });
+    expect(orderMatches([m("p", "pre", 0, { postponed: true })], () => true, T).postponed).toHaveLength(1);
   });
 });

@@ -417,3 +417,33 @@ describe("goals with missing information", () => {
     expect(m.details[0].id).toBe("9");
   });
 });
+
+describe("several matches at once, and a hand-over between pages", () => {
+  const at = (id, h, a, details) => scoreAndGoals(h, a, details, { id });
+
+  it("celebrates one goal in each of three live matches seen in a single look, once each", () => {
+    const t = createCelebrationTracker();
+    t.observe([at("a", 0, 0, []), at("b", 0, 0, []), at("c", 0, 0, [])], { at: min(0) });
+    const next = [
+      at("a", 1, 0, [goal("359", "A", "5'")]),
+      at("b", 0, 1, [goal("363", "B", "6'")]),
+      at("c", 1, 0, [goal("359", "C", "7'")]),
+    ];
+    const out = t.observe(next, { at: min(1) });
+    expect(out.map((c) => c.match?.id ?? c.id).length).toBe(3);
+    expect(new Set(out.map((c) => c.id)).size).toBe(3);
+    expect(t.observe(next, { at: min(2) })).toEqual([]);
+  });
+
+  it("does not celebrate a goal again when the same match arrives from the match centre summary", () => {
+    const t = createCelebrationTracker();
+    t.observe([at("a", 0, 0, [])], { at: min(0) });
+    expect(t.observe([at("a", 1, 0, [goal("359", "A", "5'")])], { at: min(1) })).toHaveLength(1);
+    const fromCentre = matchFromSummary({
+      match: at("a", 1, 0, []),
+      status: {},
+      events: [{ id: "77", kind: "goal", minute: "5'", teamId: "359", primary: "A" }],
+    });
+    expect(t.observe([fromCentre], { at: min(2) })).toEqual([]);
+  });
+});

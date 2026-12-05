@@ -1,14 +1,20 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CLUBS, clubBySlug } from "../config/clubs.js";
 import { useSource } from "../lib/data.js";
 import { fmtDay, fmtFull, fmtLongDay, tzShort } from "../lib/format.js";
 import { defaultGameweek, filterCounts, filterMatches } from "../lib/league.js";
-import { blankAndDouble, dateRange, groupMatches } from "../lib/matchday.js";
+import { blankAndDouble, dateRange, groupMatches, orderMatches, summariseGameweek } from "../lib/matchday.js";
 import { toHash } from "../lib/route.js";
 import { matchKey } from "./blocks.jsx";
+import { GameweekSummary } from "./GameweekSummary.jsx";
 import { FilterButtons, GameweekPicker, GameweekSources, useGameweekMatches } from "./league.jsx";
 import { CelebrationLayer, useCelebrations } from "./Celebration.jsx";
+import { EventsList } from "./EventsList.jsx";
+import { liveEvents } from "../lib/events.js";
+import { LiveWall } from "./LiveWall.jsx";
 import { MatchCard } from "./MatchCard.jsx";
+import { PinnedBar, usePins, useSyncPins } from "./Pins.jsx";
+import { isPinned } from "../lib/pins.js";
 import { Board, Section } from "./ui.jsx";
 
 const GROUPS = [
@@ -20,7 +26,7 @@ const GROUPS = [
 const SEGMENT = { completed: "bg-ink", live: "bg-live", upcoming: "bg-line", postponed: "bg-warn" };
 
 /** Gameweek number, dates, counts and one segment per match, plus the way to the other gameweeks. */
-function Header({ league, gameweek, groups, dated, onPick }) {
+function Header({ league, gameweek, groups, dated, summary, scoresStatus, onPick }) {
   const info = league.gameweeks.find((g) => g.id === gameweek);
   const range = dateRange(dated);
   const standard = defaultGameweek(league.gameweeks);
@@ -57,20 +63,7 @@ function Header({ league, gameweek, groups, dated, onPick }) {
           )}
         </div>
       </div>
-      <dl className="mt-4 flex gap-6">
-        {[
-          ["Completed", groups.completed.length],
-          ["Live", groups.live.length],
-          ["Upcoming", groups.upcoming.length],
-        ].map(([label, n]) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className={`num text-4xl leading-none font-bold ${label === "Live" && n > 0 ? "text-live-text" : ""}`}>
-              {n}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <GameweekSummary summary={summary} scoresStatus={scoresStatus} />
       {/* The same counts as a bar, one segment per match; decoration for the numbers above. */}
       <div aria-hidden="true" className="mt-3 flex h-2 gap-1">
         {order.flatMap((g) => groups[g].map((m) => <span key={matchKey(m)} className={`flex-1 ${SEGMENT[g]}`} />))}
@@ -103,7 +96,13 @@ function Week({ league, gameweek, onPick }) {
   const now = Date.now();
   const counts = filterCounts(dated, now);
   const groups = groupMatches(dated, now);
-  const shown = groupMatches(filterMatches(dated, filter, now), now);
+  const summary = summariseGameweek(dated, now);
+  const pins = usePins();
+  useSyncPins(dated, gameweek);
+  // The events only change when the data does, or as the clock moves a minute (a finished match ages out).
+  const minute = Math.floor(now / 60e3);
+  const feed = useMemo(() => liveEvents(dated, minute * 60e3), [dated, minute]);
+  const shown = orderMatches(filterMatches(dated, filter, now), (m) => isPinned(pins, m), now);
   const nothing = GROUPS.every(([k]) => !shown[k].length);
   const { blank, double } = blankAndDouble(
     league.fixtures,
@@ -113,7 +112,15 @@ function Week({ league, gameweek, onPick }) {
   return (
     <div className="space-y-6">
       <CelebrationLayer {...celebration} />
-      <Header league={league} gameweek={gameweek} groups={groups} dated={dated} onPick={onPick} />
+      <Header
+        league={league}
+        gameweek={gameweek}
+        groups={groups}
+        dated={dated}
+        summary={summary}
+        scoresStatus={scores.status}
+        onPick={onPick}
+      />
       {(blank.length > 0 || double.length > 0) && (
         <div className="space-y-1 rounded-md border border-line bg-surface p-3">
           {blank.length > 0 && (
@@ -128,6 +135,7 @@ function Week({ league, gameweek, onPick }) {
           )}
         </div>
       )}
+      <PinnedBar matches={dated} />
       <FilterButtons value={filter} onChange={setFilter} counts={counts} />
       {scores.status === "loading" && (
         <p role="status" className="text-sm text-muted">
@@ -142,14 +150,25 @@ function Week({ league, gameweek, onPick }) {
         </p>
       )}
       {GROUPS.map(([key, title]) =>
-        shown[key].length ? (
+        key === "live" ? (
+          <div key={key} className="space-y-4">
+            <LiveWall matches={shown.live} now={now} gw={gameweek} pins={pins} />
+            {feed.live > 0 || feed.total > 0 ? (
+              <EventsList
+                events={feed.events}
+                total={feed.total}
+                emptyText="No goals or red cards reported yet in matches in play."
+              />
+            ) : null}
+          </div>
+        ) : shown[key].length ? (
           <section key={key} aria-labelledby={`group-${key}`}>
             <h2 id={`group-${key}`} className="mb-3 font-display text-2xl font-semibold">
               {title}
             </h2>
-            <div className={`grid gap-3 ${key === "live" ? "md:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown[key].map((m) => (
-                <MatchCard key={matchKey(m)} m={m} now={now} />
+                <MatchCard key={matchKey(m)} m={m} now={now} gw={gameweek} pinnable pinned={isPinned(pins, m)} />
               ))}
             </div>
           </section>
@@ -162,7 +181,7 @@ function Week({ league, gameweek, onPick }) {
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {undated.map((m) => (
-              <MatchCard key={matchKey(m)} m={m} now={now} />
+              <MatchCard key={matchKey(m)} m={m} now={now} gw={gameweek} pinnable pinned={isPinned(pins, m)} />
             ))}
           </div>
         </section>
