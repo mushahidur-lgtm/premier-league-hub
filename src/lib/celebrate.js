@@ -9,7 +9,9 @@
  *   - a goal is celebrated once per goal, from ESPN's goal details when it sends them (scorer, minute), else
  *     from the score alone; a score going down (VAR) never celebrates and lowers the count, so the next real
  *     goal still does;
- *   - full time is celebrated only when a match seen in play is now finished with valid scores, once per match;
+ *   - full time is celebrated only when a match seen before, not yet finished, is now finished with valid scores,
+ *     once per match (also after a long gap, e.g. a hidden tab; a level score settled on penalties names the
+ *     shootout winner);
  *     postponed, abandoned, suspended and FPL-only rows never get one;
  *   - a match not seen for `GAP_MS` is silently re-baselined, so coming back to the page after a while never
  *     replays what happened meanwhile.
@@ -21,6 +23,8 @@ import { clubByEspnId } from "../config/clubs.js";
 
 /** Longer than this between two looks at a match (about three polls) and the next look is a fresh baseline. */
 export const GAP_MS = 4 * 60e3;
+/** Full time is still celebrated after a longer gap (a hidden tab), as long as it was this recent. */
+export const FULL_TIME_GAP_MS = 6 * 3600e3;
 /** How long a celebration stays on screen. */
 export const GOAL_MS = 4500;
 export const FULL_TIME_MS = 6500;
@@ -30,14 +34,15 @@ const GOAL_KINDS = new Set(["goal", "penalty", "own-goal"]);
 const NO_RESULT = /postpone|cancel|abandon|suspend|forfeit|delay|interrupt|void/i;
 
 /**
- * @typedef {{ id: string, name: string, short: string, logo: string | null, score: number, colour: string | null }} Side
+ * @typedef {{ id: string, name: string, short: string, logo: string | null, score: number, shootout: number | null, colour: string | null }} Side
  * @typedef {{ type: "goal", id: string, matchId: string, side: "home" | "away", home: Side, away: Side,
- *   scorer: { name: string, minute: string, kind: string } | null, before: { home: number, away: number } }} GoalCelebration
+ *   scorer: { name: string | null, minute: string, kind: string } | null, before: { home: number, away: number } }} GoalCelebration
  * @typedef {{ type: "fulltime", id: string, matchId: string, home: Side, away: Side,
- *   winner: "home" | "away" | null }} FullTimeCelebration
+ *   winner: "home" | "away" | null, penalties: { home: number, away: number } | null }} FullTimeCelebration
  * @typedef {GoalCelebration | FullTimeCelebration} Celebration
  * @typedef {{ at: number, state: string, score: { home: number, away: number } | null,
- *   done: { home: number, away: number }, details: boolean }} Seen
+ *   done: { home: number, away: number }, details: boolean, src: string,
+ *   claimed: { home: Set<string>, away: Set<string> }, seq: number }} Seen
  */
 
 const validScore = (/** @type {unknown} */ n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
@@ -53,6 +58,7 @@ function sideOf(m, side) {
     short: t.short ?? name,
     logo: t.logo ?? null,
     score: validScore(t.score) ? t.score : 0,
+    shootout: validScore(t.shootout) ? t.shootout : null,
     colour: clubByEspnId(t.id)?.colors?.primary ?? null,
   };
 }
@@ -68,6 +74,19 @@ function goalsFor(/** @type {any} */ m, /** @type {string} */ teamId) {
   return (Array.isArray(m?.details) ? m.details : []).filter(
     (/** @type {any} */ d) => GOAL_KINDS.has(d?.kind) && String(d.teamId) === teamId,
   );
+}
+
+/** A key per listed goal: ESPN's event id when there is one, else its content plus how many identical ones came before. @param {any[]} list */
+function goalKeys(list) {
+  /** @type {Map<string, number>} */
+  const count = new Map();
+  return list.map((g) => {
+    if (g?.id != null) return `id:${g.id}`;
+    const base = `${g.kind}|${g.minute}|${g.name ?? ""}`;
+    const n = count.get(base) ?? 0;
+    count.set(base, n + 1);
+    return `${base}#${n}`;
+  });
 }
 
 /** Is there any reason to think this match's result is not a plain finished match? @param {any} m */
@@ -105,21 +124,32 @@ export function createCelebrationTracker() {
       const prev = seen.get(id);
       // A look older than the one already remembered (a saved copy from another page) must not rewind it.
       if (prev && at < prev.at) continue;
-      const hasDetails = !!prev?.details || goalsFor(m, home.id).length + goalsFor(m, away.id).length > 0;
+      const lists = { home: goalsFor(m, home.id), away: goalsFor(m, away.id) };
+      const keys = { home: goalKeys(lists.home), away: goalKeys(lists.away) };
+      const listed = lists.home.length + lists.away.length;
+      const hasDetails = !!prev?.details || listed > 0;
+      // Goals are told apart by ESPN's event id when every listed goal has one (match centre), else by their
+      // content (the scoreboard sends none). The two never mix: a switch between them re-claims below.
+      const src = listed > 0 && [...lists.home, ...lists.away].every((g) => g?.id != null) ? "id" : "content";
       // With goal details a goal needs both a listed goal and a score to match; without details the score is the evidence.
       const evidence = {
-        home: hasDetails ? Math.min(goalsFor(m, home.id).length, score?.home ?? 0) : (score?.home ?? 0),
-        away: hasDetails ? Math.min(goalsFor(m, away.id).length, score?.away ?? 0) : (score?.away ?? 0),
+        home: hasDetails ? Math.min(lists.home.length, score?.home ?? 0) : (score?.home ?? 0),
+        away: hasDetails ? Math.min(lists.away.length, score?.away ?? 0) : (score?.away ?? 0),
       };
       const done = { home: Math.max(score?.home ?? 0, evidence.home), away: Math.max(score?.away ?? 0, evidence.away) };
+      /** Listed goals already celebrated or present at the baseline: a goal ESPN keeps listing after VAR stays here. */
+      const claimed = { home: new Set(keys.home), away: new Set(keys.away) };
       /** @type {Seen} */
-      const now = { at, state, score, done, details: hasDetails };
+      const now = { at, state, score, done, details: hasDetails, src, claimed, seq: prev?.seq ?? 0 };
 
-      const was = prev && at - prev.at >= 0 && at - prev.at <= GAP_MS ? prev.score : null;
+      const was = prev && at - prev.at <= GAP_MS ? prev.score : null;
       if (prev && was && score && !m.postponed) {
+        now.done = { ...prev.done };
+        for (const k of /** @type {const} */ (["home", "away"])) {
+          claimed[k] = new Set(prev.src === src ? prev.claimed[k] : keys[k].slice(0, prev.done[k]));
+        }
         const wasPlaying = prev.state === "in" || prev.state === "pre";
         if (wasPlaying && (state === "in" || state === "post")) {
-          now.done = { ...prev.done };
           // A score that fell is a goal ruled out: lower the count so the next real goal is celebrated.
           for (const k of /** @type {const} */ (["home", "away"])) {
             if (score[k] < was[k]) now.done[k] = Math.min(now.done[k], score[k]);
@@ -127,18 +157,22 @@ export function createCelebrationTracker() {
           /** @type {GoalCelebration[]} */
           const fresh = [];
           for (const k of /** @type {const} */ (["home", "away"])) {
-            const team = k === "home" ? home : away;
-            const list = goalsFor(m, team.id);
             for (let n = now.done[k]; n < evidence[k]; n++) {
-              const g = list[n];
+              // The scorer is the first listed goal not yet claimed; failing that, the n-th listed (a goal restored).
+              let i = keys[k].findIndex((key) => !claimed[k].has(key));
+              if (i < 0) i = n;
+              const g = lists[k][i];
+              if (keys[k][i] != null) claimed[k].add(keys[k][i]);
+              const minute = g?.minute ? String(g.minute) : "";
+              const name = g?.name ? String(g.name) : null;
               fresh.push({
                 type: "goal",
-                id: `${id}:${k}:${n + 1}`,
+                id: `${id}:goal:${++now.seq}`,
                 matchId: id,
                 side: k,
                 home,
                 away,
-                scorer: g?.name ? { name: String(g.name), minute: String(g.minute ?? ""), kind: g.kind } : null,
+                scorer: name || minute ? { name, minute, kind: g.kind } : null,
                 before: { home: 0, away: 0 },
               });
             }
@@ -156,11 +190,41 @@ export function createCelebrationTracker() {
             out.push(c);
           }
         }
-        if (prev.state === "in" && state === "post" && scored && !noResult(m) && !finished.has(id)) {
-          finished.add(id);
-          const winner = score.home > score.away ? "home" : score.away > score.home ? "away" : null;
-          out.push({ type: "fulltime", id: `${id}:ft`, matchId: id, home, away, winner });
+      }
+      // Whatever the count says is done has its listed goals claimed, so a later new goal never picks an old one.
+      for (const k of /** @type {const} */ (["home", "away"])) {
+        for (const key of keys[k]) {
+          if (keys[k].filter((x) => claimed[k].has(x)).length >= Math.min(now.done[k], keys[k].length)) break;
+          claimed[k].add(key);
         }
+      }
+      // Full time: a match last seen not yet finished is now finished. Works across a long gap (the tab was
+      // inactive) but never for a match first seen finished, since that has no earlier look.
+      if (
+        prev &&
+        prev.state !== "post" &&
+        state === "post" &&
+        score &&
+        at - prev.at <= FULL_TIME_GAP_MS &&
+        !noResult(m) &&
+        !finished.has(id)
+      ) {
+        finished.add(id);
+        const level = score.home === score.away;
+        const pens =
+          level && home.shootout != null && away.shootout != null && home.shootout !== away.shootout
+            ? { home: home.shootout, away: away.shootout }
+            : null;
+        const winner = level
+          ? pens
+            ? pens.home > pens.away
+              ? "home"
+              : "away"
+            : null
+          : score.home > score.away
+            ? "home"
+            : "away";
+        out.push({ type: "fulltime", id: `${id}:ft`, matchId: id, home, away, winner, penalties: pens });
       }
       seen.set(id, now);
     }
@@ -183,7 +247,7 @@ export function matchFromSummary(summary) {
   if (!m) return null;
   const details = (summary.events ?? [])
     .filter((/** @type {any} */ e) => GOAL_KINDS.has(e.kind))
-    .map((/** @type {any} */ e) => ({ kind: e.kind, minute: e.minute, teamId: e.teamId, name: e.primary }));
+    .map((/** @type {any} */ e) => ({ id: e.id, kind: e.kind, minute: e.minute, teamId: e.teamId, name: e.primary }));
   return { ...m, details, completed: summary.status?.completed ?? m.completed, statusDetail: m.statusDetail };
 }
 
@@ -192,11 +256,15 @@ export function announcement(c) {
   const score = `${c.home.short} ${c.home.score}, ${c.away.short} ${c.away.score}`;
   if (c.type === "goal") {
     const team = c.side === "home" ? c.home : c.away;
-    const who = c.scorer
-      ? `${c.scorer.name}${c.scorer.minute ? ` ${c.scorer.minute}` : ""}${c.scorer.kind === "own-goal" ? " (own goal)" : c.scorer.kind === "penalty" ? " (penalty)" : ""}. `
-      : "";
+    const kind = c.scorer?.kind === "own-goal" ? " (own goal)" : c.scorer?.kind === "penalty" ? " (penalty)" : "";
+    const who = c.scorer ? `${[c.scorer.name, c.scorer.minute].filter(Boolean).join(" ")}${kind}. ` : "";
     return `Goal for ${team.short}. ${who}${score}.`;
   }
-  const result = c.winner ? `${(c.winner === "home" ? c.home : c.away).short} win.` : "A draw.";
+  const team = c.winner ? (c.winner === "home" ? c.home : c.away).short : "";
+  const result = !c.winner
+    ? "A draw."
+    : c.penalties
+      ? `${team} win on penalties, ${c.penalties.home}–${c.penalties.away}.`
+      : `${team} win.`;
   return `Full time. ${result} ${score}.`;
 }

@@ -235,3 +235,185 @@ describe("match centre summaries", () => {
     expect(matchFromSummary({ match: null })).toBeNull();
   });
 });
+
+describe("full time after a gap (hidden tab)", () => {
+  const over = (h, a, extra = {}) =>
+    scoreAndGoals(h, a, [], { state: "post", completed: true, statusDetail: "FT", ...extra });
+
+  it("celebrates a match last seen not started that has finished while the tab was inactive", () => {
+    const t = createCelebrationTracker();
+    t.observe([match({ state: "pre" })], { at: min(0) });
+    const out = t.observe([over(2, 1)], { at: min(180) });
+    expect(out.map((c) => c.type)).toEqual(["fulltime"]);
+    expect(out[0].winner).toBe("home");
+    expect(t.observe([over(2, 1)], { at: min(181) })).toEqual([]);
+  });
+
+  it("celebrates a match last seen in play that finished hours later, without replaying goals scored meanwhile", () => {
+    const t = createCelebrationTracker();
+    t.observe([scoreAndGoals(0, 0, [])], { at: min(0) });
+    const out = t.observe([over(0, 3)], { at: min(120) });
+    expect(out.map((c) => c.type)).toEqual(["fulltime"]);
+    expect(out[0].winner).toBe("away");
+  });
+
+  it("does not celebrate when the earlier look is a day old, or when the match was first seen finished", () => {
+    const t = createCelebrationTracker();
+    t.observe([match({ state: "pre" })], { at: min(0) });
+    expect(t.observe([over(1, 0)], { at: min(24 * 60) })).toEqual([]);
+    expect(createCelebrationTracker().observe([over(1, 0)], { at: min(0) })).toEqual([]);
+  });
+
+  it.each([
+    ["postponed", { postponed: true }],
+    ["cancelled", { statusDetail: "Cancelled" }],
+    ["abandoned", { statusDetail: "Abandoned" }],
+    ["suspended", { statusDetail: "Suspended" }],
+    ["invalid score", { home: team("359", "Home", null) }],
+  ])("does not celebrate a pre to post change that is %s", (_, extra) => {
+    const t = createCelebrationTracker();
+    t.observe([match({ state: "pre" })], { at: min(0) });
+    expect(t.observe([over(1, 0, extra)], { at: min(180) })).toEqual([]);
+  });
+});
+
+describe("penalty shootouts", () => {
+  const shoot = (h, a, extra = {}) =>
+    scoreAndGoals(1, 1, [], {
+      state: "post",
+      completed: true,
+      statusDetail: "FT-Pens",
+      home: { ...team("359", "Home", 1), shootout: h },
+      away: { ...team("363", "Away", 1), shootout: a },
+      ...extra,
+    });
+  const run = (final) => {
+    const t = createCelebrationTracker();
+    t.observe([scoreAndGoals(1, 1, [])], { at: min(0) });
+    return t.observe([final], { at: min(1) })[0];
+  };
+
+  it("names the home side when it wins on penalties, keeping the match score as it was", () => {
+    const c = run(shoot(5, 4));
+    expect(c.winner).toBe("home");
+    expect(c.penalties).toEqual({ home: 5, away: 4 });
+    expect([c.home.score, c.away.score]).toEqual([1, 1]);
+    expect(announcement(c)).toBe("Full time. Home win on penalties, 5–4. Home 1, Away 1.");
+  });
+
+  it("names the away side when it wins on penalties", () => {
+    const c = run(shoot(3, 4));
+    expect(c.winner).toBe("away");
+    expect(c.penalties).toEqual({ home: 3, away: 4 });
+    expect([c.home.score, c.away.score]).toEqual([1, 1]);
+  });
+
+  it("is a draw when a level match has no shootout data, or an unusable one", () => {
+    for (const final of [shoot(null, null), shoot(4, null), shoot(4, 4)]) {
+      const c = run(final);
+      expect(c.winner).toBeNull();
+      expect(c.penalties).toBeNull();
+    }
+  });
+
+  it("ignores a shootout when the match was won in normal time", () => {
+    const t = createCelebrationTracker();
+    t.observe([scoreAndGoals(2, 1, [])], { at: min(0) });
+    const c = t.observe(
+      [
+        scoreAndGoals(2, 1, [], {
+          state: "post",
+          completed: true,
+          home: { ...team("359", "Home", 2), shootout: 1 },
+          away: { ...team("363", "Away", 1), shootout: 5 },
+        }),
+      ],
+      { at: min(1) },
+    )[0];
+    expect(c.winner).toBe("home");
+    expect(c.penalties).toBeNull();
+  });
+});
+
+describe("goals ruled out by VAR and goal identity", () => {
+  const withId = (id, teamId, name, minute) => ({ ...goal(teamId, name, minute), id });
+
+  it("with ESPN event ids: an overturned goal that stays listed is not the scorer of the next goal", () => {
+    const t = createCelebrationTracker();
+    t.observe([match()], { at: min(0) });
+    const [first] = t.observe([scoreAndGoals(1, 0, [withId("a", "359", "Early", "10'")])], { at: min(1) });
+    expect(first.scorer).toMatchObject({ name: "Early", minute: "10'" });
+    // VAR: the score drops but ESPN keeps returning the old event.
+    expect(t.observe([scoreAndGoals(0, 0, [withId("a", "359", "Early", "10'")])], { at: min(2) })).toEqual([]);
+    const [second, ...rest] = t.observe(
+      [scoreAndGoals(1, 0, [withId("a", "359", "Early", "10'"), withId("b", "359", "Later", "55'")])],
+      { at: min(3) },
+    );
+    expect(rest).toEqual([]);
+    expect(second.scorer).toMatchObject({ name: "Later", minute: "55'" });
+    expect(second.id).not.toBe(first.id);
+    expect(second.home.score).toBe(1);
+    expect(second.before).toEqual({ home: 0, away: 0 });
+    // Nothing repeats afterwards.
+    expect(
+      t.observe([scoreAndGoals(1, 0, [withId("a", "359", "Early", "10'"), withId("b", "359", "Later", "55'")])], {
+        at: min(4),
+      }),
+    ).toEqual([]);
+  });
+
+  it("without ids (scoreboard): the same sequence, using the goal's content", () => {
+    const t = createCelebrationTracker();
+    t.observe([match()], { at: min(0) });
+    const [first] = t.observe([scoreAndGoals(1, 0, [goal("359", "Early", "10'")])], { at: min(1) });
+    t.observe([scoreAndGoals(0, 0, [goal("359", "Early", "10'")])], { at: min(2) });
+    const out = t.observe([scoreAndGoals(1, 0, [goal("359", "Early", "10'"), goal("359", "Later", "55'")])], {
+      at: min(3),
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].scorer).toMatchObject({ name: "Later", minute: "55'" });
+    expect(out[0].id).not.toBe(first.id);
+  });
+
+  it("when ESPN drops the overturned goal, the next goal is still celebrated with its own scorer", () => {
+    const t = createCelebrationTracker();
+    t.observe([match()], { at: min(0) });
+    t.observe([scoreAndGoals(1, 0, [withId("a", "359", "Early", "10'")])], { at: min(1) });
+    t.observe([scoreAndGoals(0, 0, [])], { at: min(2) });
+    const [c] = t.observe([scoreAndGoals(1, 0, [withId("b", "359", "Later", "55'")])], { at: min(3) });
+    expect(c.scorer).toMatchObject({ name: "Later", minute: "55'" });
+  });
+
+  it("moving from the scoreboard to the match centre (ids appear) does not misattribute the next goal", () => {
+    const t = createCelebrationTracker();
+    t.observe([scoreAndGoals(1, 0, [goal("359", "Early", "10'")])], { at: min(0) });
+    t.observe([scoreAndGoals(1, 0, [withId("a", "359", "Early", "10'")])], { at: min(1) });
+    const [c] = t.observe(
+      [scoreAndGoals(2, 0, [withId("a", "359", "Early", "10'"), withId("b", "359", "Later", "55'")])],
+      { at: min(2) },
+    );
+    expect(c.scorer.name).toBe("Later");
+  });
+});
+
+describe("goals with missing information", () => {
+  it("keeps the minute when the scorer's name is missing, and has no scorer only when both are missing", () => {
+    const t = createCelebrationTracker();
+    t.observe([match()], { at: min(0) });
+    const [c] = t.observe([scoreAndGoals(1, 0, [goal("359", null, "12'")])], { at: min(1) });
+    expect(c.scorer).toEqual({ name: null, minute: "12'", kind: "goal" });
+    expect(announcement(c)).toBe("Goal for Home. 12'. Home 1, Away 0.");
+    const [d] = t.observe([scoreAndGoals(2, 0, [goal("359", null, "12'"), goal("359", null, "")])], { at: min(2) });
+    expect(d.scorer).toBeNull();
+    expect(announcement(d)).toBe("Goal for Home. Home 2, Away 0.");
+  });
+
+  it("matchFromSummary carries ESPN's event ids", () => {
+    const m = matchFromSummary({
+      match: match(),
+      status: {},
+      events: [{ id: "9", kind: "goal", minute: "1'", teamId: "359", primary: "A" }],
+    });
+    expect(m.details[0].id).toBe("9");
+  });
+});

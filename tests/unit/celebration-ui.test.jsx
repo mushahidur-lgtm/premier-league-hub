@@ -139,20 +139,111 @@ describe("useCelebrations", () => {
   it("is quiet on the first data, queues a new goal once, and ignores re-renders", () => {
     const first = [live(0)];
     const { rerender, container } = render(<Probe matches={first} at={1000} />);
-    expect(container.textContent).toBe("none|-1");
+    expect(container.textContent).toBe("none|0");
     rerender(<Probe matches={first} at={1000} />);
     const second = [live(1, [{ kind: "goal", minute: "9'", teamId: "359", name: "A" }])];
     rerender(<Probe matches={second} at={2000} />);
-    expect(container.textContent).toBe("m1:home:1|0");
+    expect(container.textContent).toBe("m1:goal:1|0");
     rerender(<Probe matches={second} at={2000} />);
     rerender(<Probe matches={[...second]} at={2000} />);
-    expect(container.textContent).toBe("m1:home:1|0");
+    expect(container.textContent).toBe("m1:goal:1|0");
   });
 
   it("does not use saved or failed data as a baseline", () => {
     const { rerender, container } = render(<Probe matches={[live(0, [], "m2")]} fresh={false} at={1000} />);
     rerender(<Probe matches={[live(2, [], "m2")]} fresh at={2000} />);
     // First fresh look is the baseline: the two goals in it are not celebrated.
-    expect(container.textContent).toBe("none|-1");
+    expect(container.textContent).toBe("none|0");
+  });
+});
+
+describe("celebration details", () => {
+  it("shows the minute when the scorer's name is missing", () => {
+    const { container } = render(
+      <CelebrationLayer
+        current={goal({ scorer: { name: null, minute: "12'", kind: "goal" } })}
+        waiting={0}
+        next={() => {}}
+      />,
+    );
+    expect(container.textContent).toContain("12'");
+    expect(container.textContent).not.toContain("null");
+    expect(screen.getByRole("status").textContent).toContain("Goal for Reds. 12'. Reds 1, Blues 0.");
+  });
+
+  it("shows a penalty win clearly, apart from the match score", () => {
+    const c = {
+      ...fullTime("home"),
+      away: side("363", "Blues", 2),
+      home: side("359", "Reds", 2),
+      penalties: { home: 5, away: 4 },
+    };
+    const { container } = render(<CelebrationLayer current={c} waiting={0} next={() => {}} />);
+    expect(container.textContent).toContain("Reds win on penalties (5–4)");
+    expect([...container.querySelectorAll(".cele-score")].map((n) => n.textContent)).toEqual(["2", "2"]);
+    expect(screen.getByRole("status").textContent).toContain("Reds win on penalties, 5–4.");
+  });
+
+  it("Escape and the button each dismiss that celebration, by id", () => {
+    const next = vi.fn();
+    const { rerender } = render(<CelebrationLayer current={goal()} waiting={0} next={next} />);
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(next).toHaveBeenLastCalledWith("m:home:1");
+    screen.getByRole("button", { name: "Dismiss celebration" }).click();
+    expect(next).toHaveBeenCalledTimes(2);
+    rerender(<CelebrationLayer current={null} waiting={0} next={next} />);
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it("the dismiss button is a 44px keyboard target", () => {
+    render(<CelebrationLayer current={goal()} waiting={0} next={() => {}} />);
+    const button = screen.getByRole("button", { name: "Dismiss celebration" });
+    expect(button.className).toContain("size-11");
+    expect(button.tabIndex).toBe(0);
+  });
+});
+
+describe("the queue", () => {
+  const live = (h, a, details, state = "in") => ({
+    id: "q1",
+    state,
+    completed: state === "post",
+    postponed: false,
+    home: { id: "359", name: "Reds", short: "Reds", logo: null, score: h },
+    away: { id: "363", name: "Blues", short: "Blues", logo: null, score: a },
+    details,
+  });
+  const g = (teamId, name, minute) => ({ kind: "goal", minute, teamId, name });
+
+  function Harness({ matches, at }) {
+    const c = useCelebrations(matches, { fresh: true, at });
+    return (
+      <div>
+        <p data-testid="now">{c.current ? c.current.id : "none"}</p>
+        <p data-testid="waiting">{c.waiting}</p>
+        <button onClick={() => c.next(c.current?.id)}>advance</button>
+      </div>
+    );
+  }
+  const read = () => [screen.getByTestId("now").textContent, screen.getByTestId("waiting").textContent];
+
+  it("plays two goals and then full time in order, one at a time, never repeating", () => {
+    const { rerender } = render(<Harness matches={[live(0, 0, [])]} at={1000} />);
+    expect(read()).toEqual(["none", "0"]);
+    const after = [live(2, 0, [g("359", "A", "10'"), g("359", "B", "20'")], "post")];
+    rerender(<Harness matches={after} at={2000} />);
+    expect(read()).toEqual(["q1:goal:1", "2"]);
+    rerender(<Harness matches={[...after]} at={2000} />); // same data again
+    expect(read()).toEqual(["q1:goal:1", "2"]);
+    const advance = () => act(() => void screen.getByText("advance").click());
+    advance();
+    expect(read()).toEqual(["q1:goal:2", "1"]);
+    advance();
+    expect(read()).toEqual(["q1:ft", "0"]);
+    advance();
+    expect(read()).toEqual(["none", "0"]);
+    advance(); // nothing left: still fine, never negative
+    expect(read()).toEqual(["none", "0"]);
   });
 });

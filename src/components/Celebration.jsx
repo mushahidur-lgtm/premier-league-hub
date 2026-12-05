@@ -1,5 +1,5 @@
 import { Trophy, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { darkAccent } from "../lib/accent.js";
 import { announcement, celebrations, FULL_TIME_MS, GOAL_MS } from "../lib/celebrate.js";
 import { Crest } from "./ui.jsx";
@@ -31,10 +31,14 @@ export function useCelebrations(matches, { fresh, at = null }) {
   useEffect(() => {
     if (!fresh) return;
     const found = celebrations.observe(matches, at ? { at } : undefined);
-    if (found.length) setQueue((q) => [...q, ...found]);
+    // A celebration already queued is never queued again, whatever re-ran this effect.
+    if (found.length) setQueue((q) => [...q, ...found.filter((c) => !q.some((x) => x.id === c.id))]);
   }, [matches, fresh, at]);
-  const next = () => setQueue((q) => q.slice(1));
-  return { current: queue[0] ?? null, waiting: queue.length - 1, next };
+  // Dismissing names the celebration it means, so a timer and a click arriving together skip only one.
+  const next = useCallback((/** @type {string | undefined} */ id) => {
+    setQueue((q) => (q.length && (id === undefined || q[0].id === id) ? q.slice(1) : q));
+  }, []);
+  return { current: queue[0] ?? null, waiting: Math.max(0, queue.length - 1), next };
 }
 
 const PIECES = 28;
@@ -123,7 +127,7 @@ function Card({ c, still, onDismiss }) {
         )}
         {goal && c.scorer && (
           <p className="num text-base">
-            {c.scorer.name} {c.scorer.minute}
+            {[c.scorer.name, c.scorer.minute].filter(Boolean).join(" ")}
             {c.scorer.kind === "own-goal" ? " (own goal)" : c.scorer.kind === "penalty" ? " (penalty)" : ""}
           </p>
         )}
@@ -159,10 +163,18 @@ function Card({ c, still, onDismiss }) {
           </Team>
         </div>
         {!goal && !winner && <p className="mt-2 text-center text-base text-white/80">Honours even</p>}
+        {!goal && winner && c.penalties && (
+          <p className="mt-2 text-center text-base font-semibold">
+            {winner.short} win on penalties{" "}
+            <span className="num">
+              ({c.penalties.home}–{c.penalties.away})
+            </span>
+          </p>
+        )}
       </div>
       <button
         type="button"
-        onClick={onDismiss}
+        onClick={() => onDismiss(c.id)}
         className="absolute top-1 right-1 inline-flex size-11 items-center justify-center rounded-md text-[#f4f7f3]"
       >
         <X aria-hidden="true" size={20} />
@@ -176,7 +188,7 @@ function Card({ c, still, onDismiss }) {
  * The celebration on screen: a card near the top of the page with confetti and a short flash, never covering
  * the page or taking focus. A screen reader gets one polite announcement. Mount once per page; it renders
  * nothing when there is nothing to show.
- * @param {{ current: import("../lib/celebrate.js").Celebration | null, waiting: number, next: () => void }} props
+ * @param {{ current: import("../lib/celebrate.js").Celebration | null, waiting: number, next: (id?: string) => void }} props
  */
 export function CelebrationLayer({ current, waiting, next }) {
   const still = usePrefersReducedMotion();
@@ -188,8 +200,14 @@ export function CelebrationLayer({ current, waiting, next }) {
   const ms = (goal ? GOAL_MS : FULL_TIME_MS) * (waiting > 1 ? 0.55 : 1);
   useEffect(() => {
     if (!id) return undefined;
-    const timer = setTimeout(() => nextRef.current(), ms);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => nextRef.current(id), ms);
+    // Escape dismisses it for keyboard users; it never takes focus, so nothing else is disturbed.
+    const onKey = (/** @type {KeyboardEvent} */ e) => e.key === "Escape" && nextRef.current(id);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [id, ms]);
 
   const accent = current
