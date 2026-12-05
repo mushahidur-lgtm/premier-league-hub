@@ -909,7 +909,7 @@ Remaining: verify against a real live gameweek; push/deploy only on the owner's 
 
 Corrective only. Commit `cd570d6` (pushed to GitLab and GitHub).
 
-- [x] **Remaining fixed.** `classifyMatch` has a new status `awaiting`: kick-off reached (`now >= kickoff`) but ESPN still says "scheduled". The old 3.5 h grace that kept such matches in Remaining is gone. Remaining = kick-off still in the future; awaiting matches are in no summary figure and get their own count and note. Live and Completed still need ESPN's status (never time or a score alone). Missing or invalid kick-off = unknown. `groupOfMatch` has a fifth group `awaiting`, shown as its own "Awaiting status" section with an "Awaiting status" / "Result not confirmed" label, never in two sections. Home's "to play" count still includes them (unchanged behaviour).
+- [x] **Remaining fixed.** `classifyMatch` has a new status `awaiting`: kick-off reached (`now >= kickoff`) but ESPN still says "scheduled". The old 3.5 h grace that kept such matches in Remaining is gone. Remaining = kick-off still in the future; awaiting matches are in no summary figure and get their own count and note. Live and Completed still need ESPN's status (never time or a score alone). Missing or invalid kick-off = unknown. `groupOfMatch` has a fifth group `awaiting`, shown as its own "Awaiting status" section with an "Awaiting status" / "Result not confirmed" label, never in two sections. The home slab's line (`CountsLine`) now comes from the same `summariseGameweek` as Match Day: "N played, N to play, N awaiting status"; awaiting fixtures are never counted as to play (this corrected a first version that added them to "to play").
 - [x] **Event order.** ESPN's scoreboard goal/card `details` carry no timestamp; the match centre summary's `keyEvents` carry an ISO `wallclock`. The summary parser now exposes it as `at` (ms; `CACHE_VERSION` bumped to 6). When every event has `at` the list sorts by it (ties: minute, then key); otherwise by match minute, and the footnote says so ("across matches this is not exact clock order"). Nothing is invented.
 - [x] **Match centre events verified end to end** (`tests/e2e/matchcentre-events.spec.js`): goal and red card, expand/collapse, new event after a poll, identical polls add nothing, VAR-removed goal leaves the list and the next goal keeps its own team, empty and missing-field rows, Match Day and match centre agree and navigating back and forth never doubles the goal.
 - [x] **Layout decision:** keep Live now / Coming up / Awaiting status / Results / Postponed. Pinned matches lead every section; a card appears once. A single grid would lose the status distinction.
@@ -919,11 +919,24 @@ Corrective only. Commit `cd570d6` (pushed to GitLab and GitHub).
 
 ### Deployment record (2026-12-05)
 
-| Revision                  | Commit    | GitLab pipeline     | Live site                       |
-| ------------------------- | --------- | ------------------- | ------------------------------- |
-| Original Match Day centre | `e2e3a80` | 3158366671, success | superseded                      |
-| Corrective QA round       | `cd570d6` | 3158497946, success | `version.json` build `cd570d66` |
+Git state and deployment are separate facts.
 
-GitHub `main` and GitLab `origin/main` were both at `cd570d6` when checked; `npm run smoke` against the live site passed. Production smoke test (headless Chromium at 1440, 768 and 375 px, real ESPN data fetched by Node, and the scoreboard altered in the browser to give one awaiting and one live fixture): Match Day, summary, Pinned matches, awaiting section, live wall, Remaining equal to the Coming up cards, no duplicate cards, events list, pin persistence after reload, no horizontal overflow, no console errors; the match centre loads with its pin button at all three widths. Not verified in production: real live matches, goal and full-time celebrations and live polling (no match was in play); those are covered by the mocked Playwright tests only. ESPN's CDN refuses headless Chrome's user agent (403, no CORS headers), so the headless run needed ESPN calls made by Node.
+| Revision                  | Commit                   | On GitHub `main`        | On GitLab `main` | GitLab pipeline     | Live `version.json`         |
+| ------------------------- | ------------------------ | ----------------------- | ---------------- | ------------------- | --------------------------- |
+| Original Match Day centre | `e2e3a80`                | yes                     | yes              | 3158366671, success | superseded                  |
+| Corrective QA round       | `cd570d6`                | yes                     | yes              | 3158497946, success | build `cd570d66` (verified) |
+| Plan and prompts          | `d51cf52`                | local only when written | no               | none                | not live                    |
+| Home "to play" correction | uncommitted when written | no                      | no               | none                | not live                    |
+
+Check before relying on this table: `git log origin/main github/main`, `glab ci list`, and `curl <site>/version.json`. A commit is deployed only when the pipeline for it succeeded and the served `version.json` build is its short SHA.
+
+Production smoke test of `cd570d6` (headless Chromium at 1440, 768 and 375 px, real ESPN data fetched by Node, scoreboard altered in the browser for one awaiting and one live fixture): Match Day, summary, Pinned matches, awaiting section, live wall, Remaining equal to the Coming up cards, no duplicate cards, events list, pin persistence after reload, no horizontal overflow and no console errors; the match centre loads with its pin button at all three widths. Not verified in production: real live matches, goal and full-time celebrations and live polling (no match was in play); those are covered by the mocked Playwright tests only. ESPN's CDN refuses headless Chrome's user agent (403, no CORS headers), so the headless run needed ESPN calls made by Node.
 
 Release blockers: none known.
+
+### Review corrections (2026-12-05, after `cd570d6`)
+
+- Home slab: "to play" counted awaiting fixtures; it now uses `summariseGameweek` ("N played, N to play, N awaiting status"). Tests: `matchday-ui.test.jsx` (CountsLine) and a home e2e that compares it with Match Day's Remaining.
+- Flaky statistics test (`site.spec.js:209`) had a real cause: Per 90 is driven by the address, so Playwright's `check()` saw the box not yet changed. Now `click()` + `toBeChecked()`; 45/45 under load, previously 3 failures in 45.
+- My own summary test read figures before live scores arrived; now uses retrying assertions.
+- Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed). These changes are uncommitted.

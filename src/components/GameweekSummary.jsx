@@ -59,3 +59,19 @@ export function GameweekSummary({ summary, scoresStatus = "ok" }) {
     </div>
   );
 }
+
+/**
+ * The one-line count on the home slab, from the same summary as the Match Day figures: played, still to play
+ * (kick-off in the future only) and, separately, matches past kick-off that are awaiting a status from ESPN.
+ * @param {{ summary: ReturnType<typeof import("../lib/matchday.js").summariseGameweek>, scoresUnavailable?: boolean }} props
+ */
+export function CountsLine({ summary, scoresUnavailable = false }) {
+  return (
+    <>
+      {summary.live > 0 && <strong className="text-live-text">{summary.live} live now. </strong>}
+      {summary.played} played, {summary.remaining} to play
+      {summary.awaiting > 0 ? `, ${summary.awaiting} awaiting status` : ""}
+      {scoresUnavailable ? " (live scores unavailable)" : ""}
+    </>
+  );
+}

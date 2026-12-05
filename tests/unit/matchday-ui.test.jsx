@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { EventsList } from "../../src/components/EventsList.jsx";
-import { GameweekSummary } from "../../src/components/GameweekSummary.jsx";
+import { CountsLine, GameweekSummary } from "../../src/components/GameweekSummary.jsx";
 import { LiveWall } from "../../src/components/LiveWall.jsx";
 import { liveEvents } from "../../src/lib/events.js";
 import { summariseGameweek } from "../../src/lib/matchday.js";
@@ -152,5 +152,44 @@ describe("EventsList", () => {
     const pending = liveEvents([live("1", 1, 0, [])], T);
     render(<EventsList events={pending.events} total={pending.total} defaultOpen />);
     expect(screen.getByText(/score changed, scorer not listed yet/)).toBeTruthy();
+  });
+});
+
+describe("CountsLine (home slab): the same counts as the Match Day summary", () => {
+  const pre = (id, minutes) => ({
+    id,
+    state: "pre",
+    completed: false,
+    postponed: false,
+    date: new Date(T + minutes * 60e3),
+    home: side("1", "A", null),
+    away: side("2", "B", null),
+  });
+  const done = (id) => ({
+    id,
+    state: "post",
+    completed: true,
+    postponed: false,
+    date: new Date(T - 3 * 3600e3),
+    home: side("1", "A", 1),
+    away: side("2", "B", 0),
+  });
+
+  it("counts to play from future kick-offs only and reports awaiting status apart", () => {
+    const matches = [done("1"), pre("2", 60), pre("3", 120), pre("4", -30), pre("5", -400)];
+    const s = summariseGameweek(matches, T);
+    const { container } = render(<CountsLine summary={s} />);
+    expect(container.textContent).toBe("1 played, 2 to play, 2 awaiting status");
+    // The Match Day summary shows the same Remaining figure.
+    const { unmount } = render(<GameweekSummary summary={s} />);
+    expect(screen.getByText("Remaining").parentElement.querySelector("dd").textContent).toBe("2");
+    unmount();
+  });
+
+  it("says nothing about awaiting when none is, and keeps live and the unavailable note", () => {
+    const s = summariseGameweek([done("1"), live("2", 0, 0), pre("3", 30)], T);
+    const { container } = render(<CountsLine summary={s} scoresUnavailable />);
+    expect(container.textContent).toBe("1 live now. 1 played, 1 to play (live scores unavailable)");
+    expect(container.textContent).not.toMatch(/awaiting/);
   });
 });

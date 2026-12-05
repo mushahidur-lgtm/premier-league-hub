@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { dateRange, groupMatches, needsPolling } from "../lib/matchday.js";
+import { dateRange, groupMatches, needsPolling, summariseGameweek } from "../lib/matchday.js";
+import { CountsLine } from "./GameweekSummary.jsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clubBySlug } from "../config/clubs.js";
 import { useSharedPoll, useSource } from "../lib/data.js";
@@ -162,9 +163,7 @@ export function MatchdaySummary({ league }) {
                 : `${fmtDay(range.from)} to ${fmtDay(range.to)}`)}
           </p>
           <p className="mt-1">
-            {groups.live.length > 0 && <strong className="text-live-text">{groups.live.length} live now. </strong>}
-            {groups.completed.length} played, {groups.upcoming.length + groups.awaiting.length} to play
-            {scores.status === "error" ? " (live scores unavailable)" : ""}
+            <CountsLine summary={summariseGameweek(dated, now)} scoresUnavailable={scores.status === "error"} />
           </p>
         </div>
         {next && (

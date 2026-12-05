@@ -214,7 +214,9 @@ test("statistics: players table, per 90 and one player's two seasons", async ({ 
       .locator("tbody tr")
       .first(),
   ).toBeVisible();
-  await page.getByLabel("Per 90 minutes").check();
+  // The box follows the address, which changes a moment after the click, so click and then assert (check() would race it).
+  await page.getByLabel("Per 90 minutes").click();
+  await expect(page.getByLabel("Per 90 minutes")).toBeChecked();
   await expect(page).toHaveURL(/per=1/);
   await page.getByLabel("Club", { exact: true }).selectOption(RECORDED.club);
   await page.getByLabel("Player", { exact: true }).selectOption(RECORDED.playerId);

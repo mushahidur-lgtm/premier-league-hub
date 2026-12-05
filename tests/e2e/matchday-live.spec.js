@@ -48,14 +48,14 @@ test("match day: the summary counts played, live and remaining separately", asyn
   const summary = page
     .getByRole("region", { name: /summary/i })
     .or(page.locator("dl").filter({ hasText: "Remaining" }));
-  const figure = async (label) =>
-    (await summary.first().getByText(label, { exact: true }).locator("xpath=..").locator("dd").textContent()).trim();
+  // The figures settle once the live scores arrive, so each is asserted with a retry.
+  const figure = (label) => summary.first().getByText(label, { exact: true }).locator("xpath=..").locator("dd");
   await expect(summary.first()).toBeVisible();
-  expect(await figure("Live")).toBe("1");
-  expect(await figure("Played")).toBe("0");
-  expect(Number(await figure("Remaining"))).toBeGreaterThan(0);
+  await expect(figure("Live")).toHaveText("1");
+  await expect(figure("Played")).toHaveText("0");
+  await expect(figure("Remaining")).not.toHaveText("0");
   // Goals in a live match are kept apart from the completed total, and said so.
-  expect(await figure("Goals")).toBe("0");
+  await expect(figure("Goals")).toHaveText("0");
   await expect(page.getByText(/1 goal in live matches/)).toBeVisible();
 });
 
@@ -274,4 +274,28 @@ test("match day: pinned matches lead their own section, live and upcoming alike"
   // The same card never appears in two sections.
   const all = await page.getByRole("article").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")));
   expect(new Set(all).size).toBe(all.length);
+});
+
+test("home: the matchday slab does not call an awaiting fixture 'to play'", async ({ page }) => {
+  const data = structuredClone(upcoming);
+  const stale = data.events.find((e) => e.shortName === "FUL @ MNC");
+  const started = new Date(Date.parse(RECORDED.recordedAt) - 30 * 60e3).toISOString();
+  stale.date = started;
+  stale.competitions[0].date = started;
+  await page.route(/\/scoreboard\?dates=/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }),
+  );
+  await page.goto("./");
+  const slab = page.locator("section[aria-labelledby=matchday-heading]");
+  await expect(slab).toContainText(/\d+ played, \d+ to play, 1 awaiting status/);
+  const toPlay = Number((await slab.textContent()).match(/(\d+) to play/)[1]);
+  await page.goto("./#/matches");
+  await expect(
+    page
+      .locator("dl")
+      .filter({ hasText: "Remaining" })
+      .getByText("Remaining", { exact: true })
+      .locator("xpath=..")
+      .locator("dd"),
+  ).toHaveText(String(toPlay));
 });
