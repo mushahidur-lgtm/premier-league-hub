@@ -942,3 +942,186 @@ Release blockers: none known.
 - Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed, 48 skipped by design: the width-specific layout tests run on one project only). Committed as `21b98a4`, on GitHub and GitLab, deployed by pipeline 3158593387.
 
 - Browser QA of `99df69bc` found one cosmetic defect: an event row's score such as "(2–0)" could break across two lines at 375 px. Fixed in `EventsList.jsx` (score in a no-wrap span; row text unchanged) with a unit test and a long-name e2e assertion. Not yet deployed.
+
+## Version 4: product expansion, eight goals (roadmap, 2026-12-15)
+
+Spec: `CLAUDE_CODE_MASTER_REQUIREMENTS_PREMIER_LEAGUE_HUB.md` (at the repo root, untracked). One phase per session, in
+the spec's order. **No commit, push, deploy or schedule change without the owner's approval** (spec §8; overrides the
+push-at-end-of-phase rule). Each phase session writes its own task detail; this section fixes scope, order, contracts
+and the facts checked so far.
+
+### Baseline (checked 2026-12-15)
+
+- `main` at `99df69bc`, equal on `origin` (GitLab, deploys) and `github`. Live `version.json` is `99df69bc`; live
+  `meta.json` `ok`, 57/57 feeds, 20/20 rosters.
+- Uncommitted, not part of this roadmap: the event-score wrapping fix (`EventsList.jsx`, its two tests, and the note
+  above). Untracked: `.claude/settings.json`, the spec file.
+- `npm run check` passes with those changes in the tree: 43 files / 817 unit tests. Main chunk 94.85 KB gzip (budget
+  about 150). Playwright was not run in this session.
+
+### What exists, per goal
+
+| Goal | Already there (extend)                                                                                                    | Missing                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1    | `useMyClub`, news tagged by club and ESPN player id, categories, credibility, clustering, `pickBriefing`, `lib/search.js` | Following several clubs or any player, dashboard, personal ranking and filters, fixtures in search |
+| 2    | `lib/matchday.js` status model, `useGameweekMatches`, `useSharedPoll`, pins, live wall, events list, celebration tracker  | Date view, event filters, yellow cards from the scoreboard (parsed out today), notifications       |
+| 3    | `lib/fpl.js`, `lib/squad.js`, planner, one-player assistant, FDR, blank/double                                            | Multi-transfer scenarios, hits, captaincy view, chips, snapshots, export/import                    |
+| 4    | `meta.json`, `asOf`/`carriedOver`/`missing`, `validate-data.mjs`, `smoke.mjs`, `plhDiagnostics()`, health floor           | Public status page, per-part age on it, check after scheduled refreshes                            |
+| 5    | `version.json` new-version notice, last-good copy in `localStorage`, precompression                                       | Manifest, icons, service worker, offline states, cache controls                                    |
+| 6    | `parseEvent`/standings parsers, `stats.json` (two seasons of team figures)                                                | Archive pipeline, season files, UI                                                                 |
+| 7    | `ComparePage.jsx`, per-90 rules, position suggestion, `athleteSeason` loader                                              | Metric groups, sample thresholds, season choice, passing and defending                             |
+| 8    | `league.json` (all 380 FPL fixtures), FDR in `fpl.json`, blank/double logic, timezone formatting                          | Month and agenda views, filters, `.ics`                                                            |
+
+### Data feasibility (probed 2026-12-15)
+
+| Need                              | Result                                                                                                                                                                                                                                                                                                         | Verdict                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Date browsing (goals 2, 8)        | ESPN scoreboard `?dates=YYYYMM&limit=100` returns a whole month (December: 60 events, same count as FPL; 645 KB raw, about 48 KB gzipped). Single day works. Day ranges still return 400. CORS OK                                                                                                              | Feasible: one request per month viewed               |
+| Historical tables                 | ESPN standings `?season=` 2002-03 to 2025-26: every season has 20 clubs, 38 games each, goals for = against, wins = losses, champions as remembered, not yet compared with a named source. 2001 and earlier are empty                                                                                          | Feasible from 2002-03                                |
+| Historical fixtures and results   | Scoreboard answers for 2004, 2010, 2025 dates; club schedules back to 2001. No matchweek numbers                                                                                                                                                                                                               | Feasible by date; no rounds. Full coverage unchecked |
+| Historical team statistics        | ESPN core API. Possession is 0 for 2003, 2008, 2015; passes and tackles 0 for 2003                                                                                                                                                                                                                             | Partial: per-season coverage list, 0 means missing   |
+| Historical player leaders/figures | Leaders for 2002, 2003, 2015, 2025 (names need one request each). Season figures for players (minutes, passes, tackles) at 2008, 2015, 2025. No xG in any                                                                                                                                                      | Feasible, metrics limited                            |
+| Multi-gameweek expected points    | FPL gives `ep_next` for the next gameweek only                                                                                                                                                                                                                                                                 | Not available beyond one gameweek                    |
+| Free transfers                    | Rules in `game_settings`: `max_extra_free_transfers` 4, `transfers_cap` 20. A visitor's current count is not public                                                                                                                                                                                            | Visitor types it in                                  |
+| Points hit per extra transfer     | **Not in FPL's data**                                                                                                                                                                                                                                                                                          | Assumption (4), labelled and editable                |
+| Chips                             | `chips`: wildcard, free hit, bench boost, triple captain, one each for GW 1/2–19 and 20–38. A visitor's used chips are not public                                                                                                                                                                              | Windows from FPL; use is typed in                    |
+| Event stream                      | Scoreboard: goals, penalties, own goals, red and yellow cards. Substitutions, VAR and half-time need one match summary per match                                                                                                                                                                               | League-wide: scoreboard only; more for open/pinned   |
+| Notifications                     | MDN, read 2026-12-15: `new Notification()` throws on nearly all mobile browsers; use a service worker's `showNotification`. WebKit's 16.4 post (2023): iOS only for a Home Screen web app, asked after a tap. Not tested on a device. No alerts while the site is closed without a push service (out of scope) | In-page and desktop in phase 2; mobile after phase 5 |
+| PWA on Pages                      | A worker at `/premier-league-hub/sw.js` can control that path. Pages sends `max-age=600` and takes no custom headers. No `sw.js` today                                                                                                                                                                         | Feasible                                             |
+| Provider terms                    | ESPN and FPL endpoints are unofficial and undocumented; no reuse licence was found or checked                                                                                                                                                                                                                  | Open risk, see register                              |
+
+### Prompt corrections (v4)
+
+- "Date ranges need several scoreboard days": a month is one request (always pass `limit`). The notes in Prompt
+  corrections (Phase 3) and `data.js` are right that day ranges fail; months were not tried then.
+- Goal 3 cannot work out hit costs "from official settings": FPL publishes no hit cost.
+- Goal 6 cannot show gameweek or round filters for past seasons: ESPN has no matchweek numbers.
+- Some standings point adjustments are not in `deductions` (2009-10 Portsmouth: 9 points short, `deductions` 0).
+  Show ESPN's points and flag the difference; never recompute a table from W and D.
+- Notifications cannot be complete in phase 2 (see the matrix).
+- One origin for all of a user's GitLab Pages projects: every `mushahidur.gitlab.io` project shares
+  `localStorage` and Cache Storage. Keys and cache names must start `plh-`, and cleanup must only delete those.
+
+### Order and dependencies
+
+```
+1 Personalisation ──> 2 Match Day 2.0 ──> 8 Calendar (reuses 2's month loader and date grouping)
+        │                    └─> 5 PWA ──> mobile notifications (finishes 2)
+        └─> followed-club filters in 2 and 8
+3 FPL (independent)         4 Monitoring (independent; 5 and 6 extend its validators and smoke list)
+6 Archive ──> 7 season-over-season comparison (7's same-season part needs nothing)
+```
+
+Order stays 1–9 as in the spec, which already puts monitoring before the archive, so its new pipeline output lands on
+hardened validation. If mobile alerts matter early, one swap is reasonable: **5 moves up to third**.
+
+### Navigation, routes, contracts
+
+No new top-level items (there are seven already): My Football is a Home mode; Calendar is a view under Matches; Archive
+is reached from Table and Statistics; Data status is linked from the footer.
+
+| Route (all validated in `route.js`)                                        | Phase |
+| -------------------------------------------------------------------------- | ----- |
+| `#/?home=mine\|league`, `#/search?q=&type=`                                | 1     |
+| `#/matches?gw=` (unchanged), `?view=date&date=YYYY-MM-DD&show=&who=&club=` | 2     |
+| `#/fpl?view=planner\|captain\|chips` (existing views unchanged)            | 3     |
+| `#/status`                                                                 | 4     |
+| `#/archive?season=&view=table\|results\|clubs\|leaders&club=&vs=`          | 6     |
+| `#/compare?a=&b=&mode=&season=`                                            | 7     |
+| `#/matches?view=calendar\|agenda&month=YYYY-MM&date=&show=&club=&venue=`   | 8     |
+
+Storage (all versioned, checked field by field, bounded):
+
+- `plh-my-club-v1` unchanged: the primary club, counted as followed without being stored twice, so nothing migrates.
+- `plh-follows-v1` `{version:1, clubs:[slug], players:[{id,name,club}], homeMode}`; up to 20 clubs, 50 players. A slug
+  no longer in `clubs.js` is kept and shown as unavailable. `name` and `club` are last-seen labels only.
+- `plh-notify-v1` (choices) and `plh-notified-v1` (seen event keys, 48 h), phase 2.
+- `plh-fpl-squad-v1` unchanged; `plh-fpl-snapshots-v1`, phase 3.
+
+### Phases
+
+#### Phase 0: baseline audit and design (this session)
+
+- [x] Git, remotes and deployment checked; existing code mapped; data probed; order, routes, contracts and risks set
+
+#### Phase 1: personalisation and My Football (goal 1)
+
+- [ ] `lib/follows.js` + shared store (cross-tab), tests for corrupt, old and unavailable values
+- [ ] Follow buttons: club pages, club grid, squads, player pages; watchlist
+- [ ] Home "My Football" / "League overview"; default stays League overview for existing visitors; first-run prompt
+- [ ] Dashboard from `standings` + `league.json` (next, last, form) and `stats.json` (player figures); roster only for
+      followed players' clubs, for availability and injury notes
+- [ ] Deterministic personal ranking with a "why you see this" label; filters; league-wide headlines kept apart
+- [ ] Search: fixtures from `league.json`, type filters, keyboard movement
+- [ ] Unit, component, e2e, axe at 375–1440; README; screenshots
+
+#### Phase 2: Match Day 2.0 (goal 2)
+
+- [ ] `lib/fixtures.js`: month loader, viewer-local day grouping (fetch the neighbouring month near a boundary), DST
+      and year-end tests
+- [ ] Date view beside Gameweek; filters in the address; gameweek numbers only from FPL
+- [ ] Event stream: keep yellow cards, filters; bump `CACHE_VERSION`
+- [ ] `details` also drives goal keys and scorers: a yellow card never counts as a goal or shifts a key; existing
+      celebration and events tests pass unchanged
+- [ ] Opt-in alerts (in-page; browser where the constructor works), deduped across tabs and reloads
+- [ ] Today's matches keep the one shared one-minute poll; no summary polling beyond open and pinned live matches
+
+#### Phase 3: FPL (goal 3)
+
+- [ ] Scenarios (several out and in), validation through `squad.js`; free transfers typed in; hit value labelled
+- [ ] Captain view (components shown, no score); chip planner from `chips` (add to `fpl.json`, validated)
+- [ ] Snapshots, compare, JSON export/import with size and field checks
+
+#### Phase 4: monitoring (goal 4)
+
+- [ ] `#/status` from `meta.json` and each file's `asOf`/`carriedOver`/`missing`; no error strings or URLs
+- [ ] Schema checks for new fields; degraded versus broken in `smoke.mjs`
+- [ ] Scheduled-run check, **ask first** (cost below)
+
+#### Phase 5: PWA (goal 5)
+
+- [ ] Manifest and own icons (192, 512, maskable); small hand-written worker; `version.json` never cached
+- [ ] Offline and saved-copy labels; a saved score never shows as LIVE; clear caches without clearing preferences
+- [ ] Finish mobile notifications
+
+#### Phase 6: archive (goal 6)
+
+- [ ] First: full coverage audit per season (results counts, statistics fields), compared with a named reference
+- [ ] One compact file per season, built once and carried over; club names and ids come from ESPN's data, not
+      `clubs.js` (the `no-club-names` test)
+- [ ] **Decide with the owner:** completed seasons carried over from the live site, or committed to the repo
+
+#### Phase 7: comparison (goal 7)
+
+- [ ] Metric groups from one provider per metric, minimum-minutes rule, cross-position warning, season choice
+
+#### Phase 8: calendar (goal 8)
+
+- [ ] Month and agenda views on `lib/fixtures.js`; FDR and blank/double from FPL
+- [ ] `.ics`: UID `plh-<season>-<home>-<away>@mushahidur.gitlab.io` (stable through reschedules and providers); estimated length labelled
+
+#### Phase 9: integration and release
+
+- [ ] Spec §5 Phase 9 list and §9 definition of done
+
+### Requests and CI minutes
+
+- Dashboard: standings, scoreboard, three same-origin files, plus at most one roster per club with a followed player
+  (20 at worst). Option for phase 1: start with none, taking status and news per ESPN id from `fpl.json` and the current
+  club (after a transfer) and season figures from `stats.json`; fetch ESPN's injury list only when a player is opened. Date and calendar views: one scoreboard request per month.
+- Archive backfill, estimated: about 1,000 requests once (per season: 1 table, ~10 months of results, 20 club
+  statistics, leaders and names). Never in the 4-hourly run.
+- CI, 1–15 December (job durations from GitLab): 85 minutes, of which 90 scheduled `pages` runs took 67 (45 s each).
+  About 170 a month against a budget of 300. A smoke job after each scheduled run (18 s) adds about 55, so about 225.
+
+### Risks
+
+| Risk                                                          | Mitigation                                                                    |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ESPN or FPL changes, blocks or forbids use (unofficial)       | Last-good copy, carry-over, status page; owner to decide on the terms risk    |
+| Archive data wrong in places (older seasons)                  | Cross-checks, per-season coverage shown, narrow range over broad claims       |
+| Service worker serves an old app or an old score              | Network first for data and `version.json`, saved-copy labels, lifecycle tests |
+| Repeated alerts (no event ids on the scoreboard)              | Shared keys with the celebration tracker, persisted seen list                 |
+| `localStorage` crowded (2 MB cache, shared origin)            | Small bounded preference keys; month and season data kept out of it           |
+| Main chunk growth from follows and dashboard                  | Lazy dashboard; measure each phase                                            |
+| Alerts, install and offline behaviour untested on real phones | Say so in each report until the owner checks on a device                      |
