@@ -193,3 +193,14 @@ describe("CountsLine (home slab): the same counts as the Match Day summary", () 
     expect(container.textContent).not.toMatch(/awaiting/);
   });
 });
+
+describe("EventsList: the score never breaks across lines", () => {
+  it("puts the score in a no-wrap span and keeps the row text unchanged", () => {
+    const e = liveEvents([live("1", 1, 0, [{ kind: "goal", minute: "12'", teamId: "359", name: "Saka" }])], T);
+    render(<EventsList events={e.events} total={e.total} defaultOpen />);
+    const item = within(screen.getByRole("list")).getAllByRole("listitem")[0];
+    expect(item.textContent).toMatch(/Goal · Saka · \(1–0\)/);
+    const score = [...item.querySelectorAll("span")].find((s) => s.textContent === "(1–0)");
+    expect(score?.className).toContain("whitespace-nowrap");
+  });
+});

@@ -940,3 +940,5 @@ Release blockers: none known.
 - Flaky statistics test (`site.spec.js:209`) had a real cause: Per 90 is driven by the address, so Playwright's `check()` saw the box not yet changed. Now `click()` + `toBeChecked()`; 45/45 under load, previously 3 failures in 45.
 - My own summary test read figures before live scores arrived; now uses retrying assertions.
 - Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed, 48 skipped by design: the width-specific layout tests run on one project only). Committed as `21b98a4`, on GitHub and GitLab, deployed by pipeline 3158593387.
+
+- Browser QA of `99df69bc` found one cosmetic defect: an event row's score such as "(2–0)" could break across two lines at 375 px. Fixed in `EventsList.jsx` (score in a no-wrap span; row text unchanged) with a unit test and a long-name e2e assertion. Not yet deployed.

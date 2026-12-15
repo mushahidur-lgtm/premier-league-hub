@@ -92,7 +92,7 @@ test("match centre: shows a goal and a red card, newest first, and expands and c
   await serve(page, [
     summary(
       [
-        goal("g1", HOME, "First Scorer", "12'", "2026-11-19T20:12:00Z"),
+        goal("g1", HOME, "Emmanuel Emegha Longname", "12'", "2026-11-19T20:12:00Z"),
         red("r1", AWAY, "Sent Off", "40'", "2026-11-19T20:40:00Z"),
       ],
       1,
@@ -109,7 +109,12 @@ test("match centre: shows a goal and a red card, newest first, and expands and c
   await expect(list.first()).toContainText("Sent Off");
   await expect(list.first()).toContainText("40'");
   await expect(list.last()).toContainText("Goal");
-  await expect(list.last()).toContainText("First Scorer");
+  await expect(list.last()).toContainText("Emmanuel Emegha Longname");
+  // The score is one unbroken piece, even on a 375 px screen.
+  const score = list.last().locator("span.whitespace-nowrap");
+  await expect(score).toHaveText("(1–0)");
+  const box = await score.boundingBox();
+  expect(box.height).toBeLessThan(30);
   // Real times are recorded, so the list says it is ordered by them.
   await expect(page.getByText("Newest first, by the time ESPN recorded")).toBeVisible();
   // On the match's own page the rows do not link back to the same match.

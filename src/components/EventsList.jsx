@@ -13,23 +13,26 @@ const LABEL = {
 };
 
 function Row({ e, showMatch }) {
+  // The score stays on one line ("(2–0)" never breaks in the middle), so it is its own no-wrap span.
+  const score = e.kind !== "score" && e.score ? `(${e.score.home}–${e.score.away})` : null;
   const text =
     e.kind === "score"
       ? `${e.team}: score changed, scorer not listed yet`
-      : [
-          e.team,
-          LABEL[e.kind],
-          e.kind === "var" ? e.text : e.name,
-          e.score ? `(${e.score.home}–${e.score.away})` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ");
+      : [e.team, LABEL[e.kind], e.kind === "var" ? e.text : e.name].filter(Boolean).join(" · ");
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 py-1.5">
       <span className="num w-14 shrink-0 text-lg font-bold">
         {e.minute ?? <span aria-label="no minute given">–</span>}
       </span>
-      <span className="min-w-0 flex-1 break-words">{text}</span>
+      <span className="min-w-0 flex-1 break-words">
+        {text}
+        {score && (
+          <>
+            {" · "}
+            <span className="whitespace-nowrap">{score}</span>
+          </>
+        )}
+      </span>
       {showMatch && e.matchId && (
         <a
           href={toHash({ name: "match", eventId: e.matchId })}
