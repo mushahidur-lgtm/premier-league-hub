@@ -4,6 +4,7 @@
 import { test } from "@playwright/test";
 import { mockAll, RECORDED } from "./mock.js";
 import { sampleSquad } from "./seed-squad.js";
+import { seedFollows } from "./seed-follows.js";
 import { CLUBS } from "../../src/config/clubs.js";
 
 const OUT = "docs/screenshots";
@@ -119,6 +120,16 @@ test("desktop pages", async ({ page }, info) => {
   await page.getByRole("table", { name: /Fixture difficulty by club/ }).evaluate((el) => el.scrollIntoView());
   await settle(page);
   await page.screenshot({ path: `${OUT}/fpl-fixtures.png` });
+});
+
+test("my football", async ({ page }, info) => {
+  test.skip(info.project.name === "tablet");
+  await seedFollows(page);
+  await page.goto("./#/?home=mine");
+  await page.locator("section[aria-labelledby=my-players-heading] h3").first().waitFor();
+  await page.getByText("ESPN lists no injury").first().waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/my-football${info.project.name === "mobile" ? "-mobile" : ""}.png` });
 });
 
 test("mobile home", async ({ page }, info) => {

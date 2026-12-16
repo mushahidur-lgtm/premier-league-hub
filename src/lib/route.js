@@ -1,14 +1,15 @@
 // @ts-check
 
 /**
- * @typedef {{ name: "home" } | { name: "table" } | { name: "clubs" } | { name: "matches", gw: number | null }
+ * @typedef {{ name: "home", mode?: "mine" | "league" } | { name: "table" } |{ name: "clubs" } | { name: "matches", gw: number | null }
  *   | { name: "club", slug: string } | { name: "match", eventId: string }
  *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
  *   | { name: "stats", view: StatsView, season: number | null, clubs: string[], player: string | null,
  *       metric: string | null, per: boolean }
  *   | { name: "fpl" } & FplRoute
- *   | { name: "search", query: string } | { name: "not-found", path: string }} Route
+ *   | { name: "search", query: string, type?: SearchType } | { name: "not-found", path: string }} Route
  * @typedef {"teams" | "players" | "progression"} StatsView
+ * @typedef {"clubs" | "players" | "fixtures" | "stories"} SearchType
  * @typedef {{ view: FplView, pos: string | null, club: string | null,
  *   max: number | null, sort: string | null, out: string | null, bank: number | null, paid: number | null,
  *   gws: number | null, doubtful: boolean, regular: boolean, a: string | null, b: string | null }} FplRoute
@@ -20,6 +21,9 @@ export const FPL_POSITIONS = ["GKP", "DEF", "MID", "FWD"];
 export const FPL_GAMEWEEKS = [1, 3, 5];
 /** @type {FplView[]} */
 export const FPL_VIEWS = ["players", "squad", "assistant", "fixtures", "insights", "compare"];
+
+/** @type {SearchType[]} */
+export const SEARCH_TYPES = ["clubs", "players", "fixtures", "stories"];
 
 const SLUG = /^[a-z0-9-]+$/;
 const YEAR = /^[0-9]{4}$/;
@@ -37,7 +41,10 @@ export function parseHash(hash) {
   const [pathPart, queryPart = ""] = raw.split("?");
   const parts = pathPart.split("/").filter(Boolean).map(decodeURIComponent);
 
-  if (parts.length === 0) return { name: "home" };
+  if (parts.length === 0) {
+    const mode = new URLSearchParams(queryPart).get("home");
+    return mode === "mine" || mode === "league" ? { name: "home", mode } : { name: "home" };
+  }
   if (parts.length === 1 && parts[0] === "table") return { name: "table" };
   if (parts.length === 1 && parts[0] === "clubs") return { name: "clubs" };
   if (parts.length === 1 && parts[0] === "matches") {
@@ -113,7 +120,10 @@ export function parseHash(hash) {
     };
   }
   if (parts[0] === "search" && parts.length === 1) {
-    return { name: "search", query: new URLSearchParams(queryPart).get("q") ?? "" };
+    const q = new URLSearchParams(queryPart);
+    const type = SEARCH_TYPES.find((t) => t === q.get("type"));
+    const query = q.get("q") ?? "";
+    return type ? { name: "search", query, type } : { name: "search", query };
   }
   return { name: "not-found", path: pathPart };
 }
@@ -152,7 +162,7 @@ export function pageKey(route) {
 export function toHash(route) {
   switch (route.name) {
     case "home":
-      return "#/";
+      return route.mode ? `#/?home=${route.mode}` : "#/";
     case "table":
       return "#/table";
     case "clubs":
@@ -193,8 +203,12 @@ export function toHash(route) {
       if (route.regular) q.set("regular", "1");
       return q.size ? `#/fpl?${q}` : "#/fpl";
     }
-    case "search":
-      return route.query ? `#/search?q=${encodeURIComponent(route.query)}` : "#/search";
+    case "search": {
+      const q = [route.query && `q=${encodeURIComponent(route.query)}`, route.type && `type=${route.type}`].filter(
+        Boolean,
+      );
+      return q.length ? `#/search?${q.join("&")}` : "#/search";
+    }
     default:
       return "#/";
   }

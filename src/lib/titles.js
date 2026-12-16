@@ -5,12 +5,14 @@ import { SITE_NAME } from "../config/site.js";
 /**
  * @param {import("./route.js").Route} route
  * @param {{ clubName?: string | null, matchName?: string | null, playerName?: string | null,
- *   compareNames?: string[] }} [ctx]
+ *   compareNames?: string[], homeMode?: "mine" | "league" | null }} [ctx]
  */
 export function titleFor(route, ctx = {}) {
   switch (route.name) {
     case "home":
-      return `${SITE_NAME}: table, fixtures and news`;
+      return (route.mode ?? ctx.homeMode) === "mine"
+        ? `My Football · ${SITE_NAME}`
+        : `${SITE_NAME}: table, fixtures and news`;
     case "table":
       return `Premier League table · ${SITE_NAME}`;
     case "clubs":

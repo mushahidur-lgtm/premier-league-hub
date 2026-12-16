@@ -7,6 +7,7 @@ import { refreshAll, useAutoRefresh } from "./lib/data.js";
 import { lazyRetry } from "./lib/lazy.js";
 import { pageKey, parseHash, toHash } from "./lib/route.js";
 import { useMyClub } from "./lib/storage.js";
+import { useFollows } from "./lib/follows.js";
 import { useTheme } from "./lib/theme.js";
 import { useNewVersion } from "./lib/version.js";
 import { clearSearchFocus, requestSearchFocus, searchFocusPending } from "./lib/intent.js";
@@ -235,7 +236,7 @@ function NotFound({ path }) {
 function Page({ route, myClub }) {
   switch (route.name) {
     case "home":
-      return <Home myClub={myClub} />;
+      return <Home myClub={myClub} mode={route.mode} />;
     case "matches":
       return <MatchdayPage route={route} />;
     case "table":
@@ -257,7 +258,7 @@ function Page({ route, myClub }) {
     case "fpl":
       return <FplPage route={route} />;
     case "search":
-      return <SearchPage query={route.query} />;
+      return <SearchPage query={route.query} type={route.type} />;
     default:
       return <NotFound path={route.path} />;
   }
@@ -266,6 +267,7 @@ function Page({ route, myClub }) {
 export default function App() {
   const route = useRoute();
   const { slug } = useMyClub();
+  const { homeMode } = useFollows();
   const myClub = slug ? clubBySlug(slug) : null;
   useAutoRefresh();
   useSearchShortcut();
@@ -282,8 +284,8 @@ export default function App() {
   useEffect(() => {
     // Match, player and compare pages own their titles (they know the names only once data arrives).
     if (!["match", "player", "compare"].includes(route.name))
-      document.title = titleFor(route, { clubName: pageClub?.name });
-  }, [routeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+      document.title = titleFor(route, { clubName: pageClub?.name, homeMode });
+  }, [routeKey, homeMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only a new page moves focus: a filter or a typed amount changes the address too, and must keep its place.
   const page = pageKey(route);
   useEffect(() => {

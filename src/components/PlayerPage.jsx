@@ -11,6 +11,7 @@ import { profileCards, standout } from "../lib/profile.js";
 import { toHash } from "../lib/route.js";
 import { titleFor } from "../lib/titles.js";
 import { ReportNote } from "./blocks.jsx";
+import { FollowPlayerButton } from "./FollowButtons.jsx";
 import { FixtureRun, one, pct } from "./FplShared.jsx";
 import PlayerCharts from "./PlayerCharts.jsx";
 import { Stat } from "./Stat.jsx";
@@ -105,6 +106,7 @@ function Hero({ a, club, player }) {
             <a href={toHash({ name: "compare", a: a.id, b: null })} className={btn}>
               <GitCompareArrows aria-hidden="true" className="size-4" /> Compare
             </a>
+            <FollowPlayerButton player={{ id: a.id, name: a.name, club: club?.slug ?? null }} />
           </div>
         </div>
       </div>

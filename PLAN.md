@@ -941,7 +941,8 @@ Release blockers: none known.
 - My own summary test read figures before live scores arrived; now uses retrying assertions.
 - Checks: `npm run check` (43 files / 816 unit tests, lint, typecheck, build, format) and `npx playwright test --workers=3` (195 passed, 48 skipped by design: the width-specific layout tests run on one project only). Committed as `21b98a4`, on GitHub and GitLab, deployed by pipeline 3158593387.
 
-- Browser QA of `99df69bc` found one cosmetic defect: an event row's score such as "(2–0)" could break across two lines at 375 px. Fixed in `EventsList.jsx` (score in a no-wrap span; row text unchanged) with a unit test and a long-name e2e assertion. Not yet deployed.
+- Browser QA of `99df69bc` found one cosmetic defect: an event row's score such as "(2–0)" could break across two lines at 375 px. Fixed in `EventsList.jsx` (score in a no-wrap span; row text unchanged) with a unit test and a long-name e2e assertion. Committed as `85454b6`; deployed with `9ca500b` by
+  GitLab pipeline 3204967827 (live `version.json` read `9ca500b3` on 2026-12-15).
 
 ## Version 4: product expansion, eight goals (roadmap, 2026-12-15)
 
@@ -1046,14 +1047,28 @@ Storage (all versioned, checked field by field, bounded):
 
 #### Phase 1: personalisation and My Football (goal 1)
 
-- [ ] `lib/follows.js` + shared store (cross-tab), tests for corrupt, old and unavailable values
-- [ ] Follow buttons: club pages, club grid, squads, player pages; watchlist
-- [ ] Home "My Football" / "League overview"; default stays League overview for existing visitors; first-run prompt
-- [ ] Dashboard from `standings` + `league.json` (next, last, form) and `stats.json` (player figures); roster only for
+- [x] `lib/follows.js` + shared store (cross-tab), tests for corrupt, old and unavailable values
+- [x] Follow buttons: club pages, club grid, squads, player pages; watchlist
+- [x] Home "My Football" / "League overview"; default stays League overview for existing visitors; first-run prompt
+- [x] Dashboard from `standings` + `league.json` (next, last, form) and `stats.json` (player figures); roster only for
       followed players' clubs, for availability and injury notes
-- [ ] Deterministic personal ranking with a "why you see this" label; filters; league-wide headlines kept apart
-- [ ] Search: fixtures from `league.json`, type filters, keyboard movement
-- [ ] Unit, component, e2e, axe at 375–1440; README; screenshots
+- [x] Deterministic personal ranking with a "why you see this" label; filters; league-wide headlines kept apart
+- [x] Search: fixtures from `league.json`, type filters, keyboard movement
+- [x] Unit, component, e2e, axe at 375–1440; README; screenshots
+
+**Built and committed 2026-12-15; not pushed or deployed (waiting for the owner).**
+
+- Evidence: `npm run check` (50 files / 882 unit tests, main chunk 96.26 KB gzip, was 94.85);
+  `npx playwright test --workers=3` 216 passed, 57 skipped by design. An earlier full run had 6 failures: a search
+  assertion made ambiguous by the new Compare link (fixed), and three tablet timeouts that did not recur in two later
+  runs (cause not established; most likely machine load).
+- Decisions: the "League-wide" filter shows the headlines that are not about anything followed; a full follow list
+  refuses the new follow (50 players) rather than dropping an old one; the primary club has no Follow toggle; export
+  and import (spec 3.3, "if it improves portability") left out.
+- Requests: My Football adds nothing for clubs; one ESPN roster per club with a followed player (20 at worst), plus
+  `stats.json` and `fpl.json` when a player is followed. Search now also reads `league.json`.
+- Not checked: a real phone or a screen reader; live matches (tests use altered or fixture states); the dashboard
+  against today's live providers.
 
 #### Phase 2: Match Day 2.0 (goal 2)
 

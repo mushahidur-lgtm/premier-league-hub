@@ -332,7 +332,7 @@ export function MatchStrip({ m, label, now = Date.now() }) {
 }
 
 /** News stories with outlet, credibility tier and age. Links go to the original outlet. */
-export function StoryList({ stories, now = Date.now() }) {
+export function StoryList({ stories, now = Date.now(), note = null }) {
   return (
     <ul className="divide-y divide-line">
       {stories.map((s) => {
@@ -357,6 +357,7 @@ export function StoryList({ stories, now = Date.now() }) {
               {s.date && <time dateTime={s.date.toISOString()}>{timeAgo(s.date, now)}</time>}
               {others.length > 0 && <span>Also: {others.join(", ")}</span>}
             </p>
+            {note?.(s)}
           </li>
         );
       })}
@@ -408,16 +409,16 @@ export function TransferList({ items, now = Date.now() }) {
 }
 
 /** Crest grid of every club: the "pick your club" entry point. */
-export function ClubGrid({ clubs, meta = null, detailed = false }) {
+export function ClubGrid({ clubs, meta = null, detailed = false, action = null }) {
   return (
     <ul
       className={`grid gap-2 ${detailed ? "sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5"}`}
     >
       {clubs.map((c) => (
-        <li key={c.slug}>
+        <li key={c.slug} className={action ? "flex items-center gap-1" : undefined}>
           <a
             href={toHash({ name: "club", slug: c.slug })}
-            className="flex min-h-11 items-center gap-2 rounded-md border border-line bg-surface px-2 py-2 font-semibold hover:border-ink"
+            className="flex min-h-11 min-w-0 flex-1 items-center self-stretch gap-2 rounded-md border border-line bg-surface px-2 py-2 font-semibold hover:border-ink"
           >
             <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-sm" style={{ background: c.colors.primary }} />
             <Crest espnId={c.espnId} size={28} />
@@ -426,6 +427,7 @@ export function ClubGrid({ clubs, meta = null, detailed = false }) {
               {meta?.(c)}
             </span>
           </a>
+          {action?.(c)}
         </li>
       ))}
     </ul>

@@ -11,6 +11,7 @@ import { gapsLine, tableGaps } from "../lib/standings.js";
 import { toHash } from "../lib/route.js";
 import { useMyClub } from "../lib/storage.js";
 import { FormStrip, LeagueTable, MatchRow, MatchStrip, ReportNote, StoryList } from "./blocks.jsx";
+import { FollowClubButton, FollowPlayerButton } from "./FollowButtons.jsx";
 import { Board, btn, btnAccent, Crest, Section, useStories } from "./ui.jsx";
 
 function Standing({ club, standings, schedule }) {
@@ -123,6 +124,7 @@ function Squad({ club }) {
                               {AVAILABILITY.unknown.label}
                             </span>
                           )}
+                          <FollowPlayerButton compact player={{ id: p.id, name: p.name, club: club.slug }} />
                         </li>
                       );
                     })}
@@ -183,6 +185,7 @@ export default function ClubPage({ club }) {
             <Star aria-hidden="true" className="size-4" fill={isMine ? "currentColor" : "none"} />
             {isMine ? "My club" : "Make this my club"}
           </button>
+          {!isMine && <FollowClubButton club={club} />}
         </div>
       </Board>
 

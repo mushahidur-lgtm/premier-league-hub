@@ -1,6 +1,8 @@
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { CLUBS } from "../config/clubs.js";
 import { useSource } from "../lib/data.js";
+import { setHomeMode, useFollows } from "../lib/follows.js";
+import { lazyRetry } from "../lib/lazy.js";
 import { ordinal } from "../lib/format.js";
 import { pickNextMatch } from "../lib/hero.js";
 import { pickBriefing } from "../lib/news.js";
@@ -8,7 +10,7 @@ import { toHash } from "../lib/route.js";
 import { gapsLine, tableGaps } from "../lib/standings.js";
 import { transferFeed } from "../lib/transfers.js";
 import { ClubGrid, LeagueTable, MatchesByDay, MatchStrip, StoryList, TransferList } from "./blocks.jsx";
-import { FormMini, FreshnessLine, Section, useStories } from "./ui.jsx";
+import { FormMini, FreshnessLine, Section, Skeleton, useStories } from "./ui.jsx";
 import { GameweekSection, KeyFixturesSection, LeadersSection, MatchdaySummary } from "./league.jsx";
 
 /** Position, gaps and form for the viewer's club, from the table and the league form. */
@@ -71,7 +73,60 @@ function MyClubLead({ club, standings, league }) {
   );
 }
 
-export default function Home({ myClub }) {
+const MyFootball = lazyRetry(() => import("./MyFootball.jsx"));
+
+const VIEWS = [
+  { id: "league", label: "League overview" },
+  { id: "mine", label: "My Football" },
+];
+
+/** Which home page: a link each, so it is shareable; choosing one is remembered for next time. */
+function HomeSwitch({ view }) {
+  return (
+    <nav aria-label="Home page view">
+      <ul className="inline-flex overflow-hidden rounded-md border border-line bg-surface">
+        {VIEWS.map((v) => (
+          <li key={v.id}>
+            <a
+              href={toHash({ name: "home", mode: v.id })}
+              onClick={() => setHomeMode(v.id)}
+              aria-current={view === v.id ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center px-4 font-semibold ${
+                view === v.id ? "bg-accent text-accent-ink" : "hover:bg-field"
+              }`}
+            >
+              {v.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** The home page. The address decides the view, else the visitor's last choice, else the league overview. */
+export default function Home({ myClub, mode }) {
+  const follows = useFollows();
+  const view = mode ?? follows.homeMode ?? "league";
+  const firstRun = view === "league" && !follows.homeMode && !follows.clubs.length && !follows.players.length;
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <HomeSwitch view={view} />
+        {firstRun && <p className="text-sm text-muted">Follow clubs and players to make a home page of your own.</p>}
+      </div>
+      {view === "mine" ? (
+        <Suspense fallback={<Skeleton label="Loading My Football…" heading lines={6} />}>
+          <MyFootball />
+        </Suspense>
+      ) : (
+        <LeagueHome myClub={myClub} />
+      )}
+    </div>
+  );
+}
+
+function LeagueHome({ myClub }) {
   const standings = useSource("standings");
   const league = useSource("league");
   // ESPN's default scoreboard stays as the fixtures section whenever FPL's gameweeks are unavailable.

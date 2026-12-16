@@ -2,6 +2,7 @@ import { CLUBS } from "../config/clubs.js";
 import { useSource } from "../lib/data.js";
 import { ordinal } from "../lib/format.js";
 import { ClubGrid, LeagueTable } from "./blocks.jsx";
+import { FollowClubButton } from "./FollowButtons.jsx";
 import { FormMini, FreshnessLine, Section } from "./ui.jsx";
 
 const FORM_SOURCE =
@@ -44,6 +45,7 @@ export function ClubsPage({ myClub }) {
             <ClubGrid
               clubs={CLUBS}
               detailed
+              action={(c) => <FollowClubButton club={c} compact={myClub?.slug === c.slug} />}
               meta={(c) => {
                 const r = rows.get(c.espnId);
                 const form = league.data?.form?.[c.slug];

@@ -2,7 +2,7 @@
 
 An unofficial fan site for all 20 Premier League clubs: a matchday page and match centre, live table, fixtures and
 results in your timezone, club pages, squads with injury reports, player profiles and comparison, a Fantasy squad
-planner, statistics, news with source credibility, search, and a "my club" theme. Successor to
+planner, statistics, news with source credibility, search, followed clubs and players, and a "my club" theme. Successor to
 [Arsenal Hub](https://github.com/mushahidur-lgtm/arsenal-hub).
 
 Live: **https://mushahidur.gitlab.io/premier-league-hub/** · Source: [GitLab](https://gitlab.com/mushahidur/premier-league-hub)
@@ -16,6 +16,8 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | League home                                                   | League home at 375 px                                                         |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | ![League home](docs/screenshots/home.png)                     | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
+| **My Football**                                               | **My Football at 375 px**                                                     |
+| ![My Football](docs/screenshots/my-football.png)              | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
 | **Matchday**                                                  | **Match centre**                                                              |
 | ![Matchday](docs/screenshots/matchday.png)                    | ![Match centre](docs/screenshots/match.png)                                   |
 | **Line-ups on the pitch**                                     | **Club page**                                                                 |
@@ -38,6 +40,15 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 **Navigation:** one strip under the header at every width: Home, Matches, Table, Clubs, Players, Statistics, Fantasy
 (it scrolls sideways on a phone). Search, "my club", theme and refresh sit above it.
 
+- **My Football** (`#/?home=mine`; `#/?home=league` for the overview): follow any number of the 20 clubs and up to
+  50 players, from the clubs page, a club page, a squad, a player page or search. The view shows this gameweek's
+  matches involving your clubs (live ones first), each club's position, points, goal difference, form, next match and
+  latest result, a player watchlist with this season's appearances, goals and assists and ESPN's availability (plus any
+  "reported injured" note from the news), and your pinned matches. News from the last 7 days about what you follow is
+  ranked and says why it is there, with filters (my clubs, my players, transfers marked confirmed or reported,
+  injuries, match news, analysis, league-wide); the other headlines sit under "Around the league". The home page
+  opens on the league overview until you pick My Football, and then remembers your choice. Everything is stored in
+  this browser only (`localStorage`, no account, nothing sent anywhere); clearing site data removes it.
 - **Matchday** (`#/matches?gw=`): one FPL gameweek, live matches first. The header gives the dates, how many matches
   are completed, live and upcoming, and previous / next. Cards show scorers and red cards (from ESPN's scoreboard, no
   extra requests), kick-off in your timezone with a countdown, and a link to the match centre. Postponed matches, and
@@ -91,8 +102,10 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
     regular starters only, 60 %+ of their club's minutes, on request), sorted by the figure you choose. It can't
     see your FPL team, so it reminds you of the three-per-club limit instead of pretending to check it.
   - _Compare_: any two FPL players side by side, including FPL's xG, xA and projected points.
-- **Search** (`#/search?q=`) across clubs, players (all 20 squads) and stories. Press **/** anywhere to jump to
-  it; the box has a clear button and the result count is announced once typing settles.
+- **Search** (`#/search?q=&type=`) across clubs, players (all 20 squads), the season's fixtures (by club, pairing or
+  gameweek number) and stories, with a filter for each kind. Results can be followed, and link to the club,
+  statistics, player, comparison or gameweek page. Press **/** anywhere to jump to the box; the up and down arrows
+  move through results, and the result count is announced once typing settles.
 - **Light and dark themes**: follows the device, or pick one with the header button (device → light → dark,
   remembered in `localStorage`, applied before first paint). Every colour, club accent and chart passes WCAG AA
   in both; crests switch to ESPN's dark-background versions where ESPN has one.
@@ -113,7 +126,7 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | `npm run deps:check`          | Full audit, then `npm outdated` (monthly; exit 1 = something to review)  |
 | `npm run typecheck`           | TypeScript check of every `// @ts-check` file (no emit)                  |
 | `npm run format:check`        | Prettier check (`npm run format` to fix)                                 |
-| `npm run e2e`                 | Playwright (Chromium; 1440, 1280, 768 and 375 px; axe), local only       |
+| `npm run e2e`                 | Playwright (Chromium; 375 to 1440 px; axe), local only                   |
 | `npm run e2e:record`          | Re-record the e2e fixtures from the live APIs                            |
 | `npm run screenshots`         | Retake `docs/screenshots/*.png` and the Open Graph image `public/og.png` |
 | `node scripts/fetch-data.mjs` | Fetch news feeds and squads into `public/data/`                          |
@@ -223,7 +236,7 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 3 
   missing, no squad is ever called valid.
 - **Hash routing** (`#/`, `#/club/<slug>`, `#/match/<id>`, `#/search?q=`), parsed in `src/lib/route.js`, so any route
   survives a refresh on GitLab Pages without a 404 fallback. Every route but home is lazy-loaded; the main chunk is
-  about 93 KB gzipped (budget 150 KB).
+  about 96 KB gzipped (budget 150 KB).
 - **One club config.** Everything club-specific (ESPN id, slug, names, curated colours, aliases, verified feeds) is in
   `src/config/clubs.js`; a unit test fails if any other file in `src/` names a club. ESPN data is matched by
   `espnId`, never by abbreviation.
@@ -261,12 +274,20 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 3 
   ranks by figures you can see and choose (form, points, points per match, fixture difficulty, share of minutes,
   price, ownership), never an invented score. Per-player history (`element-summary`, one request per player) is not
   fetched: 672 requests per run for data the assistant doesn't need.
+- **Follows are local and bounded.** `plh-follows-v1` holds club slugs, ESPN player ids with the last-seen name and
+  club, and the chosen home view; it is checked field by field and shared across tabs. The "my club" key is unchanged
+  and that club counts as followed. A slug no longer in `clubs.js` is kept and shown as unavailable.
+- **News ranking is a formula, not a model** (`src/lib/personal.js`): the story's relevance (freshness, outlet tier,
+  category, coverage), doubled for a followed player, raised by half for a followed club, and cut to a quarter for a
+  round-up naming more than four clubs; ties go to the newer story. The dashboard reuses the league's data files and
+  asks ESPN for one squad per club that has a followed player.
 - **Accent colours** are computed (`src/lib/accent.js`): a club's primary colour is darkened until it reaches 4.5:1
   on the page and on its own tint; raw club colours are decoration only. Tested for all 20 clubs.
 - **Crests** come from ESPN's CDN resized by its image combiner (`src/lib/crest.js`): about 4 KB per crest instead of
   a 36 KB, 500 px original. No Premier League logo or wordmark anywhere.
 - **E2E tests are local only**, against the production build, with every request answered from recorded fixtures
-  and the clock pinned to the recording time; axe (WCAG 2.1 AA) on every main route at 1280, 768 and 375 px.
+  and the clock pinned to the recording time; axe (WCAG 2.1 AA) on every main route at 1440, 1280, 1024, 768, 390 and
+  375 px.
 - **Generated data is never committed**, and neither are scratch files, HTTP dumps or anything with IPs or tokens.
 
 The full decision log, including corrections to the original brief, is in [PLAN.md](PLAN.md).

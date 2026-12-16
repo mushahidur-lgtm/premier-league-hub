@@ -1,10 +1,11 @@
-// Every major route at 1440, 1280, 768 and 375 px: no horizontal overflow, the header's controls apart, form
+// Every major route at 1440, 1280, 1024, 768, 390 and 375 px: no horizontal overflow, the header's controls apart, form
 // controls and buttons at least 44 px tall, no broken images, console errors or unexpected requests.
 // axe (WCAG 2.1 AA) runs on every route in the dark theme at phone width and the light theme at desktop width.
 import { expect, test } from "@playwright/test";
 import { axeClean, expectNoProblems, noBrokenImages, noOverflow, watch } from "./support.js";
 import { RECORDED } from "./mock.js";
 import { sampleSquad } from "./seed-squad.js";
+import { seedFollows } from "./seed-follows.js";
 
 const ROUTES = [
   "#/",
@@ -26,6 +27,8 @@ const ROUTES = [
   "#/fpl?view=insights",
   "#/fpl?view=compare&a=1&b=2",
   "#/search?q=ar",
+  "#/search?q=ar&type=fixtures",
+  "#/?home=mine",
 ];
 
 // One project is enough: each test sets its own width.
@@ -33,6 +36,7 @@ test.skip(({ viewport }) => viewport?.width !== 1280, "widths are set here");
 test.beforeEach(async ({ page }) => {
   await watch(page);
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), sampleSquad());
+  await seedFollows(page); // so #/?home=mine is checked full of cards; #/ stays the league overview
 });
 test.afterEach(async ({ page }, info) => expectNoProblems(page, info));
 
@@ -94,7 +98,9 @@ const smallLinks = (page) =>
 for (const [width, height, scheme] of [
   [1440, 900, "light"],
   [1280, 900, null],
+  [1024, 768, null],
   [768, 1024, null],
+  [390, 844, null],
   [375, 812, "dark"],
 ]) {
   test(`every route at ${width}px${scheme ? `, with axe in the ${scheme} theme` : ""}`, async ({ page }) => {

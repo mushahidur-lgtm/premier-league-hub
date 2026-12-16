@@ -373,7 +373,7 @@ test("match centre: a match in play is labelled live and fetched again every min
 
 test("search finds players and keeps the query in the address", async ({ page }) => {
   await page.goto("./#/search");
-  const box = page.getByRole("searchbox", { name: "Clubs, players and stories" });
+  const box = page.getByRole("searchbox", { name: "Clubs, players, fixtures and stories" });
   // A surname from the recorded squad, so the test follows whatever was recorded.
   const fixtures = await import("./fixtures/roster.json", { with: { type: "json" } });
   const surname = fixtures.default.athletes.find((a) => a.lastName && a.lastName.length > 3).lastName;
@@ -384,7 +384,8 @@ test("search finds players and keeps the query in the address", async ({ page })
     page
       .locator("section[aria-labelledby=r-players] li")
       .first()
-      .getByRole("link", { name: new RegExp(surname) }),
+      .getByRole("link", { name: new RegExp(surname) })
+      .first(), // the name; the row's Compare link names the player too
   ).toHaveAttribute("href", /^#\/player\/\d+$/);
   await expect(page).toHaveURL(new RegExp(`#/search\\?q=${encodeURIComponent(surname)}`));
   await page.reload();
@@ -404,7 +405,7 @@ test("keyboard: / opens search from anywhere, but never while typing in a field"
   await expect(page.getByRole("link", { name: "Statistics" })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("/");
   await expect(page).toHaveURL(/#\/search$/);
-  const box = page.getByRole("searchbox", { name: "Clubs, players and stories" });
+  const box = page.getByRole("searchbox", { name: "Clubs, players, fixtures and stories" });
   await expect(box).toBeFocused();
   await box.fill("a/b");
   await expect(box).toHaveValue("a/b");
