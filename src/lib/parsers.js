@@ -70,6 +70,27 @@ function parseDetails(details) {
 }
 
 /**
+ * Yellow cards from the same `details`, kept apart so they never count as goals or shift a goal's key. A second
+ * yellow that ESPN flags as a red is a red card and is in `details` only.
+ * @param {any} details
+ */
+function parseBookings(details) {
+  return arr(details)
+    .filter(isObj)
+    .filter((d) => d.yellowCard && !d.redCard && !d.scoringPlay)
+    .map((d) => {
+      const a = arr(d.athletesInvolved).find(isObj);
+      return {
+        kind: "yellow",
+        minute: str(d.clock?.displayValue) ?? "",
+        teamId: String(d.team?.id ?? ""),
+        playerId: /^\d+$/.test(String(a?.id)) ? String(a.id) : null,
+        name: str(a?.displayName),
+      };
+    });
+}
+
+/**
  * One schedule or scoreboard event -> match, or null when it can't be shown (no id). `date` is null
  * when ESPN's is missing/invalid.
  *
@@ -122,6 +143,7 @@ export function parseEvent(e, teamId = null) {
     statusDetail: str(status.shortDetail) ?? str(status.detail) ?? str(status.description),
     clock: str(comp.status?.displayClock),
     details: parseDetails(comp.details),
+    bookings: parseBookings(comp.details),
     postponed: /postponed|canceled|cancelled/i.test(`${status.name ?? ""} ${status.description ?? ""}`.trim()),
     isHome: team ? team.homeAway === "home" : null,
     sideCount: sides.length,
@@ -141,6 +163,24 @@ export function parseEvent(e, teamId = null) {
  * @param {string | null} [teamId]
  */
 export function parseSchedules(jsons, teamId = null) {
+  const { all, dropped } = collectEvents(jsons, teamId);
+  const results = all.filter((m) => m.state === "post" && !m.postponed).sort((a, b) => b.date - a.date);
+  const fixtures = all.filter((m) => m.state !== "post").sort((a, b) => a.date - b.date);
+  return { results, fixtures, dropped };
+}
+
+/**
+ * Month scoreboards -> { matches, dropped }: every match, by kick-off. Unlike `parseSchedules`, a postponed or
+ * cancelled match that ESPN marks "post" is kept, so browsing by date can show it.
+ * @param {any[]} jsons
+ */
+export function parseMonths(jsons) {
+  const { all, dropped } = collectEvents(jsons, null);
+  return { matches: all.sort((a, b) => a.date - b.date), dropped };
+}
+
+/** @param {any[]} jsons @param {string | null} teamId */
+function collectEvents(jsons, teamId) {
   const valid = arr(jsons).filter((j) => isObj(j) && Array.isArray(j.events));
   if (!valid.length) expectArray(undefined, "schedule events");
   const byId = new Map();
@@ -158,10 +198,7 @@ export function parseSchedules(jsons, teamId = null) {
     }
   }
   if (dropped) noteDropped("schedule", dropped);
-  const all = [...byId.values()];
-  const results = all.filter((m) => m.state === "post" && !m.postponed).sort((a, b) => b.date - a.date);
-  const fixtures = all.filter((m) => m.state !== "post").sort((a, b) => a.date - b.date);
-  return { results, fixtures, dropped };
+  return { all: [...byId.values()], dropped };
 }
 
 /* ───────────────────────── Squad ───────────────────────── */

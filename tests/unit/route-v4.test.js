@@ -37,3 +37,32 @@ describe("search type in the address", () => {
     expect(pageKey(parseHash("#/search?q=abc&type=fixtures"))).toBe(pageKey(parseHash("#/search?q=abc")));
   });
 });
+
+describe("matches by date", () => {
+  const base = {
+    name: "matches",
+    gw: null,
+    view: "date",
+    date: null,
+    weekend: false,
+    show: "all",
+    who: "all",
+    club: null,
+  };
+
+  it("keeps the gameweek route as it was", () => {
+    expect(parseHash("#/matches?gw=12")).toEqual({ name: "matches", gw: 12 });
+  });
+
+  it("round-trips the date view and its filters", () => {
+    expect(parseHash("#/matches?view=date")).toEqual(base);
+    const full = { ...base, date: "2026-12-19", show: "postponed", who: "pinned", club: "arsenal" };
+    expect(parseHash(toHash(full))).toEqual(full);
+    expect(toHash({ ...base, weekend: true })).toBe("#/matches?view=date&span=weekend");
+    expect(parseHash("#/matches?view=date&span=weekend&date=2026-12-19")).toEqual({ ...base, weekend: true });
+  });
+
+  it("falls back to today and no filters on bad values", () => {
+    expect(parseHash("#/matches?view=date&date=2026-02-30&show=x&who=y&club=<b>")).toEqual(base);
+  });
+});

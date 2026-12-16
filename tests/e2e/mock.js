@@ -27,6 +27,15 @@ export async function mockAll(page, { fail } = {}) {
       if (fail?.test(url)) return route.fulfill(json('{"error":"test"}', 500));
       if (/espncdn\.com/.test(url)) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
       if (/\/standings/.test(url)) return route.fulfill(json(load("standings.json")));
+      // A whole month (the date view): November holds both recorded Saturdays, any other month nothing.
+      const month = /\/scoreboard\?dates=(\d{6})&limit=/.exec(url);
+      if (month) {
+        const events =
+          month[1] === "202611"
+            ? ["scoreboard.json", "scoreboard-finished.json"].flatMap((f) => JSON.parse(load(f)).events)
+            : [];
+        return route.fulfill(json(JSON.stringify({ events })));
+      }
       // Gameweek 10's Saturday, recorded after it was played (scorers included); any other day, the recorded round.
       if (/\/scoreboard\?dates=20261107/.test(url)) return route.fulfill(json(load("scoreboard-finished.json")));
       if (/\/scoreboard/.test(url)) return route.fulfill(json(load("scoreboard.json")));

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CLUBS, clubBySlug } from "../config/clubs.js";
 import { useSource } from "../lib/data.js";
 import { fmtDay, fmtFull, fmtLongDay, tzShort } from "../lib/format.js";
@@ -9,8 +9,9 @@ import { matchKey } from "./blocks.jsx";
 import { GameweekSummary } from "./GameweekSummary.jsx";
 import { FilterButtons, GameweekPicker, GameweekSources, useGameweekMatches } from "./league.jsx";
 import { CelebrationLayer, useCelebrations } from "./Celebration.jsx";
-import { EventsList } from "./EventsList.jsx";
-import { liveEvents } from "../lib/events.js";
+import { AlertSettings } from "./AlertSettings.jsx";
+import DateView from "./DateView.jsx";
+import { EventStream } from "./EventStream.jsx";
 import { LiveWall } from "./LiveWall.jsx";
 import { MatchCard } from "./MatchCard.jsx";
 import { PinnedBar, usePins, useSyncPins } from "./Pins.jsx";
@@ -106,9 +107,6 @@ function Week({ league, gameweek, onPick }) {
   const summary = summariseGameweek(dated, now);
   const pins = usePins();
   useSyncPins(dated, gameweek);
-  // The events only change when the data does, or as the clock moves a minute (a finished match ages out).
-  const minute = Math.floor(now / 60e3);
-  const feed = useMemo(() => liveEvents(dated, minute * 60e3), [dated, minute]);
   const shown = orderMatches(filterMatches(dated, filter, now), (m) => isPinned(pins, m), now);
   const nothing = GROUPS.every(([k]) => !shown[k].length);
   const { blank, double } = blankAndDouble(
@@ -160,13 +158,7 @@ function Week({ league, gameweek, onPick }) {
         key === "live" ? (
           <div key={key} className="space-y-4">
             <LiveWall matches={shown.live} now={now} gw={gameweek} pins={pins} />
-            {feed.live > 0 || feed.total > 0 ? (
-              <EventsList
-                events={feed.events}
-                total={feed.total}
-                emptyText="No goals or red cards reported yet in matches in play."
-              />
-            ) : null}
+            <EventStream matches={dated} now={now} pins={pins} />
           </div>
         ) : shown[key].length ? (
           <section key={key} aria-labelledby={`group-${key}`}>
@@ -205,9 +197,52 @@ function Week({ league, gameweek, onPick }) {
   );
 }
 
-/** #/matches?gw=: one FPL gameweek, live matches first. An unknown number falls back to the current one. */
+const MODES = [
+  ["Gameweek", { name: "matches", gw: null }],
+  [
+    "By date",
+    { name: "matches", gw: null, view: "date", date: null, weekend: false, show: "all", who: "all", club: null },
+  ],
+];
+
+/** The two ways to browse matches. */
+function ModeSwitch({ date }) {
+  return (
+    <nav aria-label="Browse matches by" className="flex gap-1">
+      {MODES.map(([label, route]) => {
+        const current = "view" in route === date;
+        return (
+          <a
+            key={label}
+            href={toHash(route)}
+            aria-current={current ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center border-b-3 px-3 font-semibold ${
+              current ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {label}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** #/matches: by FPL gameweek, or (`?view=date`) by day. */
 export default function MatchdayPage({ route }) {
   const league = useSource("league");
+  const date = "view" in route;
+  return (
+    <div className="space-y-4">
+      <ModeSwitch date={date} />
+      <AlertSettings />
+      {date ? <DateView route={route} league={league.data} /> : <Gameweeks route={route} league={league} />}
+    </div>
+  );
+}
+
+/** #/matches?gw=: one FPL gameweek, live matches first. An unknown number falls back to the current one. */
+function Gameweeks({ route, league }) {
   const gameweeks = league.data?.gameweeks ?? null;
   const gameweek = gameweeks?.some((g) => g.id === route.gw) ? route.gw : defaultGameweek(gameweeks);
   /** The gameweek lives in the address, so it can be shared and Back returns to the previous one. */

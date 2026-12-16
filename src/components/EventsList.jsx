@@ -10,6 +10,10 @@ const LABEL = {
   red: "Red card",
   var: "VAR",
   score: "Score changed",
+  yellow: "Yellow card",
+  sub: "Substitution",
+  "half-time": "Half-time",
+  "full-time": "Full time",
 };
 
 function Row({ e, showMatch }) {
@@ -59,8 +63,15 @@ export function EventsList({
   showMatch = true,
   defaultOpen = false,
   emptyText,
+  controls = null,
+  note = null,
+  onToggle = null,
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const toggle = () => {
+    setOpen(!open);
+    onToggle?.(!open);
+  };
   const id = useId();
   return (
     <section aria-labelledby={`${id}-h`}>
@@ -69,7 +80,7 @@ export function EventsList({
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggle}
           className="inline-flex min-h-11 items-center gap-2 text-left"
         >
           <ChevronDown aria-hidden="true" className={`size-5 transition-transform ${open ? "" : "-rotate-90"}`} />
@@ -77,6 +88,7 @@ export function EventsList({
         </button>
       </h2>
       <div id={`${id}-body`} hidden={!open}>
+        {controls}
         {events.length === 0 ? (
           <p className="text-muted">{emptyText ?? "No goals or red cards reported yet."}</p>
         ) : (
@@ -93,7 +105,7 @@ export function EventsList({
                   ? "Newest first, by match minute (across matches this is not exact clock order)"
                   : "Newest first, by match minute"}
               {total > MAX_EVENTS ? `; the latest ${MAX_EVENTS} of ${total} shown` : ""}. From ESPN; a row with no
-              minute or name means ESPN has not given one.
+              minute or name means ESPN has not given one.{note ? ` ${note}` : ""}
             </p>
           </>
         )}

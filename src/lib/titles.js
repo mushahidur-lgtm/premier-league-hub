@@ -18,6 +18,10 @@ export function titleFor(route, ctx = {}) {
     case "clubs":
       return `Clubs · ${SITE_NAME}`;
     case "matches":
+      if ("view" in route) {
+        const day = route.weekend ? "this weekend" : (route.date ?? "today");
+        return `Matches ${route.date && !route.weekend ? "on " : ""}${day} · ${SITE_NAME}`;
+      }
       return route.gw ? `Gameweek ${route.gw} matches · ${SITE_NAME}` : `Matches · ${SITE_NAME}`;
     case "club":
       return ctx.clubName ? `${ctx.clubName} · ${SITE_NAME}` : `Club not found · ${SITE_NAME}`;

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { fmtKick, fmtTime, relDay } from "../lib/format.js";
 import { matchPhase } from "../lib/hero.js";
-import { groupOfMatch, sideDetails } from "../lib/matchday.js";
+import { classifyMatch, groupOfMatch, sideDetails } from "../lib/matchday.js";
 import { toHash } from "../lib/route.js";
 import { PinButton } from "./Pins.jsx";
 import { Board, Countdown, Crest, TeamLink } from "./ui.jsx";
@@ -90,8 +90,9 @@ function TeamRow({ m, side, scored, lost, big }) {
 }
 
 /** One match on the matchday page. A match in play is a scoreboard slab; the others are plain cards. */
-export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinnable = false }) {
+export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinnable = false, tag = null }) {
   const group = groupOfMatch(m, now);
+  const status = classifyMatch(m, now);
   const phase = matchPhase(m, now);
   const live = group === "live";
   const scored = m.home.score != null && m.away.score != null && (live || group === "completed");
@@ -108,10 +109,12 @@ export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinn
         <p className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-sm">
           {live ? (
             <LivePill clock={m.clock} />
+          ) : status === "abandoned" ? (
+            <span className="font-semibold text-warn">Abandoned</span>
           ) : group === "completed" ? (
             <span className="font-semibold">Full time</span>
           ) : group === "postponed" ? (
-            <span className="font-semibold text-warn">Postponed</span>
+            <span className="font-semibold text-warn">{status === "cancelled" ? "Cancelled" : "Postponed"}</span>
           ) : group === "awaiting" ? (
             <span className="font-semibold text-warn">
               {phase === "unconfirmed" ? "Result not confirmed" : "Awaiting status"}
@@ -127,6 +130,7 @@ export function MatchCard({ m, now = Date.now(), pinned = false, gw = null, pinn
         </p>
         {pinnable && m.id !== undefined && <PinButton match={m} gw={gw} pinned={pinned} />}
       </div>
+      {tag && <p className="text-sm text-muted">{tag}</p>}
       <div className="mt-2 flex-1">
         {["home", "away"].map((side) => (
           <TeamRow

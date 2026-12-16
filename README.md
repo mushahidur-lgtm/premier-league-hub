@@ -20,6 +20,8 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | ![My Football](docs/screenshots/my-football.png)              | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
 | **Matchday**                                                  | **Match centre**                                                              |
 | ![Matchday](docs/screenshots/matchday.png)                    | ![Match centre](docs/screenshots/match.png)                                   |
+| **Matches by date**                                           | **Matches by date on a phone**                                                |
+| ![Matches by date](docs/screenshots/matches-date.png)         | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
 | **Line-ups on the pitch**                                     | **Club page**                                                                 |
 | ![Line-ups on the pitch](docs/screenshots/lineups.png)        | ![Club page](docs/screenshots/club.png)                                       |
 | **Fantasy squad planner**                                     | **Fixture difficulty**                                                        |
@@ -54,6 +56,22 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   extra requests), kick-off in your timezone with a countdown, and a link to the match centre. Postponed matches, and
   clubs with a blank or double gameweek, are listed. While a match is in play or about to start the scoreboard is
   fetched again every minute.
+- **Matches by date** (`#/matches?view=date`): today, tomorrow, this weekend or any date, with a week strip and
+  previous / next day, grouped by your own timezone. Filter by All, Live, Upcoming, Awaiting status, Completed or
+  Postponed (which includes cancelled and abandoned), by followed clubs or pinned matches, and by club; the choices
+  are in the address. Gameweek labels come from FPL's fixture list and a match it cannot be matched to has none.
+  Browsing asks ESPN for the month being viewed (two where your day crosses a month end).
+- **Latest events**: goals, red and yellow cards, half-time and full-time (from ESPN's status) across matches in play,
+  filtered by type, followed or pinned matches, club or match. Substitutions and VAR notes are listed only for up to
+  five pinned matches in play, and only while the list is open. Events without a real time are ordered by match minute,
+  which across matches is not exact clock order.
+- **Alerts** (opt-in, on the Matches page): goals, red cards, yellow cards and full time for followed clubs and pinned
+  matches, shown on any page of the site and, if you turn it on, as browser notifications (permission is asked only
+  when you press the button). They arrive **only while a tab of the site is open**; there is no push service. Without
+  browser notifications they are only checked while the tab is visible. Most phone browsers cannot show notifications
+  from a page yet, so phones get the on-page alerts. The first look at a match is silent, and an alert already given in
+  one tab is not repeated in another or after a reload (it appears only in the tab that got there first) (two tabs checking at the same instant could still both show it
+  on the page).
 - **Table** (`#/table`) and **Clubs** (`#/clubs`): the full table with goals and form, and all 20 clubs with their
   position.
 - **League home** (`#/`): table with qualification and relegation zones and each club's last five results; fixtures
@@ -143,7 +161,9 @@ last good copy of each source is kept in `localStorage` (versioned, pruned, with
 for the scoreboard to 14 days for a match summary). A failed refresh, or an empty table, squad or news answer, shows
 the saved copy marked as stale rather than an empty page. Slow-moving data is stale-while-revalidate: a saved table
 under 5 minutes old, news under 15 minutes or a squad under 30 minutes is shown as current with no request; scores,
-schedules and match pages are always refetched. Refresh and the 10-minute auto-refresh always fetch.
+schedules and match pages are always refetched. Refresh and the 10-minute auto-refresh always fetch. Months of the
+scoreboard, used by the date view, are never saved in the browser. Alert choices (`plh-notify-v1`) and the keys of
+alerts already given (`plh-notified-v1`, 48 hours, no text) are kept in this browser only.
 
 **From the pipeline:** `scripts/fetch-data.mjs` (Node 22, no dependencies) fetches each club's BBC Sport, Guardian and
 Sky Sports feeds plus three league-wide feeds (57 in all) and the 20 ESPN squads. It parses RSS and Atom,

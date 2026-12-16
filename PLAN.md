@@ -1056,7 +1056,8 @@ Storage (all versioned, checked field by field, bounded):
 - [x] Search: fixtures from `league.json`, type filters, keyboard movement
 - [x] Unit, component, e2e, axe at 375–1440; README; screenshots
 
-**Built and committed 2026-12-15; not pushed or deployed (waiting for the owner).**
+**Deployed 2026-12-15:** `b19f287`, pushed to GitLab and GitHub with the owner's approval; GitLab pipeline 3205157631
+succeeded; live `version.json` read `b19f2874`, `npm run smoke` passed and My Football loaded without console errors.
 
 - Evidence: `npm run check` (50 files / 882 unit tests, main chunk 96.26 KB gzip, was 94.85);
   `npx playwright test --workers=3` 216 passed, 57 skipped by design. An earlier full run had 6 failures: a search
@@ -1072,14 +1073,42 @@ Storage (all versioned, checked field by field, bounded):
 
 #### Phase 2: Match Day 2.0 (goal 2)
 
-- [ ] `lib/fixtures.js`: month loader, viewer-local day grouping (fetch the neighbouring month near a boundary), DST
-      and year-end tests
-- [ ] Date view beside Gameweek; filters in the address; gameweek numbers only from FPL
-- [ ] Event stream: keep yellow cards, filters; bump `CACHE_VERSION`
-- [ ] `details` also drives goal keys and scorers: a yellow card never counts as a goal or shifts a key; existing
-      celebration and events tests pass unchanged
-- [ ] Opt-in alerts (in-page; browser where the constructor works), deduped across tabs and reloads
-- [ ] Today's matches keep the one shared one-minute poll; no summary polling beyond open and pinned live matches
+- [x] `lib/fixtures.js`: viewer-local day grouping, DST and year-end tests; both months where a day straddles a
+      boundary (the loader itself is `LOADERS.months` in `data.js`)
+- [x] Date view beside Gameweek; filters in the address; gameweek numbers only from FPL
+- [x] Event stream: yellow cards kept, filters; `CACHE_VERSION` 7
+- [x] Yellow cards are in a separate `bookings` list, so goal keys and scorers cannot change; the existing celebration,
+      events and matchday tests pass unchanged
+- [x] Opt-in alerts (in-page; browser where the constructor works), deduped across tabs and reloads
+- [x] Today's matches keep one shared one-minute poll; summaries only for pinned live matches with the list open
+
+**Built 2026-12-15; committed and pushed 2026-12-16 with the owner's approval.**
+
+- Evidence: `npm run check` passes (54 files / 941 unit tests, main chunk 98.18 KB gzip, was 96.26); full `npx playwright test --workers=3` 242 passed, 84
+  skipped by design, 1 failed (a 30 s timeout inside axe on the mobile My Football test; it passed when re-run). That
+  run predates the last two small fixes (alert settings heading, when alerts stay silent for screen readers); the
+  match, celebration and My Football specs were re-run after them: 130 passed, 44 skipped. In earlier `npm test` runs,
+  while other test runs loaded the machine, `search-ui` and `myfootball-ui` tests hit the 5 s timeout; on an idle
+  machine two runs and `npm run check` passed 941/941. Cause not established beyond load. The date view was also
+  opened against ESPN's live month feed (60 matches for December, no console errors).
+- Decisions: `&span=weekend` added to the date route for "This weekend"; a month of matches is never saved in
+  `localStorage`; event-stream filters are not in the address; the Gameweek view's own filters are unchanged; live
+  cards get no extra "latest event" line (scorers and red cards with minutes are already there); a goal alert's key
+  includes the scorer, so a goal after one ruled out by VAR is told when a different player scores it (not when the
+  same player does).
+- Changed for the Gameweek view too: its "Latest events" list now has filters, yellow cards and half-time / full-time
+  rows. Full-time rows of matches finished in the last 4 hours sort above goals of matches still in play.
+- Requests: one ESPN request for the month being viewed (two across a month end), again on each revisit more than 30 s
+  later and on each 10-minute refresh, since months are not saved; today's scores from the per-day scoreboard once
+  a minute only while a match is on. Alerts add nothing unless a followed or pinned match is on, then that day's
+  scoreboard once a minute; with browser notifications on, also while the tab is hidden. `league.json` is read on any
+  page when alerts are on. Measured on the Gameweek page with a pinned live match: alerts added no scoreboard request
+  in three minutes; if the two timers were more than 30 s apart, today's scoreboard could be asked for twice a minute.
+  No pipeline or CI change.
+- Limits: alerts need an open tab; most phones cannot show browser notifications until phase 5; two tabs checking in
+  the same instant could both show an on-page alert; an alert shows on the page only in the tab that claimed it; without browser notifications a hidden tab is not checked.
+- Not checked: a real phone or screen reader; a live match (half-time depends on ESPN's "HT" status text, and the
+  postponed shape is assumed from the parser's existing handling); real browser notifications (stubbed in tests).
 
 #### Phase 3: FPL (goal 3)
 

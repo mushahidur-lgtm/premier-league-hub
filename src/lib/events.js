@@ -21,7 +21,8 @@ const RECENT_MS = 4 * 3600e3;
 export const MAX_EVENTS = 20;
 
 /**
- * @typedef {{ key: string, matchId: string | null, home: string, away: string, kind: "goal" | "penalty" | "own-goal" | "red" | "var" | "score",
+ * @typedef {"goal" | "penalty" | "own-goal" | "red" | "var" | "score" | "yellow" | "sub" | "half-time" | "full-time"} EventKind
+ * @typedef {{ key: string, matchId: string | null, home: string, away: string, homeId: string, awayId: string, kind: EventKind,
  *   side: "home" | "away" | null, team: string | null, name: string | null, minute: string | null, order: number, at: number | null,
  *   score: { home: number, away: number } | null, text: string | null, kickoff: number }} LiveEvent
  */
@@ -32,10 +33,15 @@ const short = (/** @type {any} */ t) => String(t?.short ?? t?.name ?? "");
 /**
  * Events of one match, in no particular order.
  * `details`: { id?, kind, minute, teamId, name, text? } with kind goal, penalty, own-goal, red or var.
+ *
+ * With `all` (the filtered event stream only) the list also has yellow cards (`m.bookings`), substitutions and
+ * VAR notes from a match summary (`m.extras`), and half-time and full-time rows when ESPN's status says so.
+ * None of these touch goal keys or the score after a goal.
  * @param {any} m
+ * @param {{ all?: boolean }} [opts]
  * @returns {LiveEvent[]}
  */
-export function matchEvents(m) {
+export function matchEvents(m, { all = false } = {}) {
   const details = Array.isArray(m?.details) ? m.details : [];
   const homeId = String(m?.home?.id ?? "");
   const awayId = String(m?.away?.id ?? "");
@@ -44,6 +50,7 @@ export function matchEvents(m) {
   const away = short(m.away);
   const kickoff = Number.isFinite(m.date?.getTime?.()) ? m.date.getTime() : 0;
   const keys = goalKeys(details);
+  /** @returns {"home" | "away" | null} */
   const sideOf = (/** @type {string} */ teamId) => (teamId === homeId ? "home" : teamId === awayId ? "away" : null);
   /** @type {LiveEvent[]} */
   const out = [];
@@ -57,6 +64,8 @@ export function matchEvents(m) {
       matchId: m.id ?? null,
       home,
       away,
+      homeId,
+      awayId,
       kind,
       side,
       team: side === "home" ? home : side === "away" ? away : null,
@@ -93,6 +102,8 @@ export function matchEvents(m) {
           matchId: m.id ?? null,
           home,
           away,
+          homeId,
+          awayId,
           kind: "score",
           side,
           team: side === "home" ? home : away,
@@ -107,6 +118,53 @@ export function matchEvents(m) {
       }
     }
   }
+  if (!all) return out;
+  const base = { matchId: m.id ?? null, home, away, homeId, awayId, score: null, at: null, kickoff };
+  /** @param {string} key @param {Partial<LiveEvent> & { kind: EventKind }} e */
+  const add = (key, e) =>
+    out.push(
+      /** @type {LiveEvent} */ ({
+        ...base,
+        key: `${m.id ?? ""}|${key}`,
+        side: null,
+        team: null,
+        name: null,
+        minute: null,
+        order: -1,
+        text: null,
+        ...e,
+      }),
+    );
+  /** A row for something that happened to one side. @param {any} d */
+  const forSide = (d) => {
+    const side = sideOf(String(d.teamId ?? ""));
+    const minute = d.minute ? String(d.minute) : null;
+    return {
+      side,
+      team: side === "home" ? home : side === "away" ? away : null,
+      minute,
+      order: minute ? minuteValue(minute) : -1,
+      at: Number.isFinite(d.at) ? d.at : null,
+    };
+  };
+  const bookings = Array.isArray(m.bookings) ? m.bookings : [];
+  goalKeys(bookings).forEach((key, i) => {
+    const d = bookings[i];
+    add(key, { kind: "yellow", name: d.name ? String(d.name) : null, ...forSide(d) });
+  });
+  (m.extras?.subs ?? []).forEach((/** @type {any} */ d, /** @type {number} */ i) => {
+    const names = [d.primary, d.secondary].filter(Boolean);
+    add(`sub|${d.id ?? i}`, { kind: "sub", name: names.length ? names.join(" for ") : null, ...forSide(d) });
+  });
+  (m.extras?.vars ?? []).forEach((/** @type {any} */ d, /** @type {number} */ i) => {
+    add(`var|${d.seq ?? i}`, { kind: "var", text: d.text ? String(d.text) : null, ...forSide(d) });
+  });
+  // Status rows: only what ESPN's status says, never worked out from the clock.
+  const status = classifyMatch(m);
+  const half = /^(ht|halftime|half.?time)$/i.test(String(m.statusDetail ?? ""));
+  const run = scored ? { home: m.home.score, away: m.away.score } : null;
+  if (status === "live" && half) add("half-time", { kind: "half-time", minute: "HT", order: 45.999, score: run });
+  if (status === "completed") add("full-time", { kind: "full-time", minute: "FT", order: 999, score: run });
   return out;
 }
 
@@ -134,7 +192,7 @@ export const sortNewest = (list) => list.sort(isTimeOrdered(list) ? byTime : byM
  * @param {number} [now]
  * @param {number} [limit]
  */
-export function liveEvents(matches, now = Date.now(), limit = MAX_EVENTS) {
+export function liveEvents(matches, now = Date.now(), limit = MAX_EVENTS, { all: everything = false } = {}) {
   /** @type {LiveEvent[]} */
   const all = [];
   const seen = new Set();
@@ -147,7 +205,7 @@ export function liveEvents(matches, now = Date.now(), limit = MAX_EVENTS) {
     const status = classifyMatch(m, now);
     const t = m.date?.getTime?.();
     const recent = status === "completed" && Number.isFinite(t) && now - t <= RECENT_MS;
-    if (status === "live" || recent) all.push(...matchEvents(m));
+    if (status === "live" || recent) all.push(...matchEvents(m, { all: everything }));
   }
   sortNewest(all);
   return {
@@ -181,3 +239,54 @@ export function summaryAsEventsMatch(summary) {
 
 /** One match's events, newest first. @param {any} m */
 export const eventsForMatch = (m) => sortNewest(matchEvents(m));
+
+/* ───────────────────────── The filtered event stream ───────────────────────── */
+
+export const STREAM_CATEGORIES = [
+  ["all", "All events"],
+  ["goals", "Goals"],
+  ["cards", "Cards"],
+  ["var", "VAR"],
+  ["subs", "Substitutions"],
+  ["periods", "Half-time and full-time"],
+];
+/** @type {Record<string, EventKind[]>} */
+const CATEGORY = {
+  goals: ["goal", "penalty", "own-goal", "score"],
+  cards: ["yellow", "red"],
+  var: ["var"],
+  subs: ["sub"],
+  periods: ["half-time", "full-time"],
+};
+
+/**
+ * @param {LiveEvent[]} events
+ * @param {{ category?: string, clubIds?: Set<string> | null, matchId?: string | null, matchIds?: Set<string> | null }} filter
+ *   `clubIds` (ESPN ids) keeps matches either of those clubs plays in; `matchIds` keeps only those matches.
+ */
+export function filterStream(events, { category = "all", clubIds = null, matchId = null, matchIds = null }) {
+  const kinds = CATEGORY[category];
+  return events.filter(
+    (e) =>
+      (!kinds || kinds.includes(e.kind)) &&
+      (!clubIds || clubIds.has(e.homeId) || clubIds.has(e.awayId)) &&
+      (!matchId || e.matchId === matchId) &&
+      (!matchIds || matchIds.has(String(e.matchId))),
+  );
+}
+
+/**
+ * A scoreboard match plus what only its summary has: substitutions and VAR notes. Goals and cards stay the
+ * scoreboard's, so the two sources can never list the same one twice.
+ * @param {any} m @param {any} summary parsers.js parseSummary, or null
+ */
+export function withSummaryExtras(m, summary) {
+  if (!summary) return m;
+  return {
+    ...m,
+    extras: {
+      subs: (summary.events ?? []).filter((/** @type {any} */ e) => e.kind === "sub"),
+      vars: (summary.timeline ?? []).filter((/** @type {any} */ e) => e.kind === "var"),
+    },
+  };
+}

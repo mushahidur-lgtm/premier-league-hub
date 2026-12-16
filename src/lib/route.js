@@ -1,13 +1,19 @@
 // @ts-check
+import { isDayKey } from "./fixtures.js";
 
 /**
  * @typedef {{ name: "home", mode?: "mine" | "league" } | { name: "table" } |{ name: "clubs" } | { name: "matches", gw: number | null }
+ *   | ({ name: "matches", gw: null } & DateRoute)
  *   | { name: "club", slug: string } | { name: "match", eventId: string }
  *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
  *   | { name: "stats", view: StatsView, season: number | null, clubs: string[], player: string | null,
  *       metric: string | null, per: boolean }
  *   | { name: "fpl" } & FplRoute
  *   | { name: "search", query: string, type?: SearchType } | { name: "not-found", path: string }} Route
+ * @typedef {{ view: "date", date: string | null, weekend: boolean, show: DayShow, who: DayWho,
+ *   club: string | null }} DateRoute `date` null means today, so the link keeps meaning "today".
+ * @typedef {"all" | "live" | "upcoming" | "awaiting" | "completed" | "postponed"} DayShow
+ * @typedef {"all" | "followed" | "pinned"} DayWho
  * @typedef {"teams" | "players" | "progression"} StatsView
  * @typedef {"clubs" | "players" | "fixtures" | "stories"} SearchType
  * @typedef {{ view: FplView, pos: string | null, club: string | null,
@@ -24,6 +30,11 @@ export const FPL_VIEWS = ["players", "squad", "assistant", "fixtures", "insights
 
 /** @type {SearchType[]} */
 export const SEARCH_TYPES = ["clubs", "players", "fixtures", "stories"];
+
+/** @type {DayShow[]} */
+export const DAY_SHOWS = ["all", "live", "upcoming", "awaiting", "completed", "postponed"];
+/** @type {DayWho[]} */
+export const DAY_WHO = ["all", "followed", "pinned"];
 
 const SLUG = /^[a-z0-9-]+$/;
 const YEAR = /^[0-9]{4}$/;
@@ -49,7 +60,23 @@ export function parseHash(hash) {
   if (parts.length === 1 && parts[0] === "clubs") return { name: "clubs" };
   if (parts.length === 1 && parts[0] === "matches") {
     // FPL gameweek numbers run 1–38 (a few more in unusual seasons); the page checks it against FPL's list.
-    const gw = Number(new URLSearchParams(queryPart).get("gw"));
+    const q = new URLSearchParams(queryPart);
+    if (q.get("view") === "date") {
+      const date = q.get("date");
+      const weekend = q.get("span") === "weekend";
+      const club = q.get("club") ?? "";
+      return {
+        name: "matches",
+        gw: null,
+        view: "date",
+        date: !weekend && isDayKey(date) ? date : null,
+        weekend,
+        show: DAY_SHOWS.find((s) => s === q.get("show")) ?? "all",
+        who: DAY_WHO.find((w) => w === q.get("who")) ?? "all",
+        club: SLUG.test(club) ? club : null,
+      };
+    }
+    const gw = Number(q.get("gw"));
     return { name: "matches", gw: Number.isInteger(gw) && gw >= 1 && gw <= 50 ? gw : null };
   }
   if (parts[0] === "club" && parts.length === 2 && /^[a-z0-9-]+$/.test(parts[1])) {
@@ -168,6 +195,15 @@ export function toHash(route) {
     case "clubs":
       return "#/clubs";
     case "matches":
+      if ("view" in route) {
+        const q = new URLSearchParams({ view: "date" });
+        if (route.weekend) q.set("span", "weekend");
+        else if (route.date) q.set("date", route.date);
+        if (route.show !== "all") q.set("show", route.show);
+        if (route.who !== "all") q.set("who", route.who);
+        if (route.club) q.set("club", route.club);
+        return `#/matches?${q}`;
+      }
       return route.gw ? `#/matches?gw=${route.gw}` : "#/matches";
     case "club":
       return `#/club/${encodeURIComponent(route.slug)}`;

@@ -9,12 +9,15 @@ import { pageKey, parseHash, toHash } from "./lib/route.js";
 import { useMyClub } from "./lib/storage.js";
 import { useFollows } from "./lib/follows.js";
 import { useTheme } from "./lib/theme.js";
+import { useAlertPrefs } from "./lib/notify-prefs.js";
 import { useNewVersion } from "./lib/version.js";
 import { clearSearchFocus, requestSearchFocus, searchFocusPending } from "./lib/intent.js";
 import { titleFor } from "./lib/titles.js";
 import { Board, ErrorBoundary, Skeleton } from "./components/ui.jsx";
 import Home from "./components/Home.jsx";
 
+// Loaded only for visitors who have turned alerts on.
+const Alerts = lazyRetry(() => import("./components/Alerts.jsx"));
 const ClubPage = lazyRetry(() => import("./components/ClubPage.jsx"));
 const MatchPage = lazyRetry(() => import("./components/MatchPage.jsx"));
 const SearchPage = lazyRetry(() => import("./components/SearchPage.jsx"));
@@ -264,6 +267,17 @@ function Page({ route, myClub }) {
   }
 }
 
+/**
+ * Where a page's own celebrations already announce goals and full time, so alerts need not say them again: the
+ * match on the match centre, and the matches pages showing what is on now.
+ * @returns {boolean | string} true for every match, or one event id
+ */
+function celebrated(route) {
+  if (route.name === "match") return route.eventId;
+  if (route.name !== "matches") return false;
+  return "view" in route ? !route.date && !route.weekend : !route.gw;
+}
+
 export default function App() {
   const route = useRoute();
   const { slug } = useMyClub();
@@ -271,6 +285,7 @@ export default function App() {
   const myClub = slug ? clubBySlug(slug) : null;
   useAutoRefresh();
   useSearchShortcut();
+  const alertsOn = useAlertPrefs().on;
 
   // A club page takes that club's colours; everywhere else uses the viewer's club (or the site default).
   const pageClub = route.name === "club" ? clubBySlug(route.slug) : null;
@@ -327,6 +342,13 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
+      {alertsOn && (
+        <ErrorBoundary resetKey={routeKey}>
+          <Suspense fallback={null}>
+            <Alerts quiet={celebrated(route)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">
           <p>

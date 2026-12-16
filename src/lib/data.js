@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FetchError } from "./errors.js";
 import { clearMemo, fetchJSON, getNetDiagnostics } from "./net.js";
-import { parseRoster, parseSchedules, parseStandings, parseSummary } from "./parsers.js";
+import { parseMonths, parseRoster, parseSchedules, parseStandings, parseSummary } from "./parsers.js";
 import { parseNewsFile } from "./news.js";
 import { parseLeague } from "./league.js";
 import { parseAthlete, parseGamelog } from "./player.js";
@@ -47,6 +47,8 @@ export const URLS = {
    * ("YYYYMMDD-YYYYMMDD") returned HTTP 400 when checked on 2026-11-19, so don't rely on them.
    */
   scoreboard: (/** @type {string | undefined} */ dates) => `${ESPN}/eng.1/scoreboard${dates ? `?dates=${dates}` : ""}`,
+  /** A whole month, "YYYYMM". Always with `limit`, or ESPN cuts the list short. */
+  scoreboardMonth: (/** @type {string} */ month) => `${ESPN}/eng.1/scoreboard?dates=${month}&limit=100`,
   /** A player's bio (CORS OK; this host, not the plain site API). */
   athlete: (/** @type {string} */ id) => `${ESPN_ATHLETES}/${id}`,
   /** A player's season totals from ESPN's core API (any season; CORS OK). */
@@ -68,6 +70,7 @@ export const SOURCES = {
   scoreboard: { name: "ESPN", detail: "Premier League scoreboard" },
   summary: { name: "ESPN", detail: "match summary" },
   scoreboards: { name: "ESPN", detail: "live scores for this gameweek" },
+  months: { name: "ESPN", detail: "Premier League scoreboard, by month" },
   athlete: { name: "ESPN", detail: "player profile" },
   gamelog: { name: "ESPN", detail: "player's match log" },
   athleteSeason: { name: "ESPN", detail: "player's season statistics" },
@@ -155,6 +158,22 @@ export const LOADERS = {
   scoreboards: async (days) => ({
     data: parseSchedules(await Promise.all(days.map((d) => fetchJSON(URLS.scoreboard(d)))), null),
   }),
+  /**
+   * Whole months of the league scoreboard ("YYYYMM"), for browsing by date: one request each. If only some
+   * arrive, they are shown and the rest reported.
+   * @param {string[]} months @returns {Promise<LoadResult>}
+   */
+  months: async (months) => {
+    const got = await Promise.allSettled(months.map((m) => fetchJSON(URLS.scoreboardMonth(m))));
+    const ok = got.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = got.find((r) => r.status === "rejected");
+    if (!ok.length && failed) throw failed.reason;
+    return {
+      data: parseMonths(ok),
+      warnings: failed ? ["ESPN did not send one of the months needed, so some matches may be missing"] : [],
+      partial: !!failed,
+    };
+  },
   /** @param {string} id @returns {Promise<LoadResult>} */
   athlete: async (id) => ({ data: parseAthlete(await fetchJSON(URLS.athlete(id))) }),
   /** @param {string} id @returns {Promise<LoadResult>} */
@@ -240,6 +259,10 @@ export function loaderFor(key) {
       const days = (id ?? "").split(",").filter((d) => /^\d{8}$/.test(d));
       return days.length ? () => LOADERS.scoreboards(days) : null;
     }
+    case "months": {
+      const months = (id ?? "").split(",").filter((m) => /^\d{6}$/.test(m));
+      return months.length ? () => LOADERS.months(months) : null;
+    }
     case "scoreboard":
       return () => LOADERS.scoreboard(id || undefined);
     case "schedule":
@@ -266,8 +289,9 @@ export function loaderFor(key) {
  *   3: league.json gained `minutes` (Phase 8).
  *   4: the match summary gained `timeline` and `h2h` (Phase 11).
  *   5: matches gained `details` (scorers, red cards); fpl.json rules gained the squad limits (v3).
+ *   7: matches gained `bookings` (yellow cards).
  */
-export const CACHE_VERSION = 6;
+export const CACHE_VERSION = 7;
 export const CACHE_KEY = `plh-cache-v${CACHE_VERSION}`;
 const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
 
@@ -533,6 +557,9 @@ if (typeof window !== "undefined") /** @type {any} */ (window).plhDiagnostics = 
 /* ────────────────────────────── Shared loading ────────────────────────────── */
 
 /** Kinds whose real answer is never empty. */
+/** Kinds never written to localStorage: a month of matches would crowd out everything else. */
+const NEVER_SAVED = new Set(["months"]);
+
 const NEVER_EMPTY = new Set(["standings", "roster", "news", "league"]);
 
 /** @type {Map<string, { token: number, promise: Promise<LoadResult & { savedAt: Date, fromCache?: boolean }> }>} */
@@ -571,7 +598,8 @@ export function loadSource(key, { force = false, loader } = {}) {
       };
     }
     // A fallback answer is shown, but never saved over a complete copy.
-    if (!(partial && saved && !saved.partial)) writeCache(key, data, savedAt, { partial });
+    if (!NEVER_SAVED.has(kindOf(key)) && !(partial && saved && !saved.partial))
+      writeCache(key, data, savedAt, { partial });
     return { data, warnings, savedAt };
   })().finally(() => {
     if (flights.get(key)?.token === token) flights.delete(key);
@@ -775,7 +803,7 @@ export function useLivePoll(reload, active, intervalMs) {
   }, [active, intervalMs]);
 }
 
-/** @type {Map<string, { subs: Set<() => unknown>, stop: () => void }>} */
+/** @type {Map<string, { subs: Set<{ run: () => unknown, background: boolean }>, stop: () => void }>} */
 const sharedPolls = new Map();
 
 /**
@@ -785,8 +813,10 @@ const sharedPolls = new Map();
  * @param {() => unknown} reload
  * @param {boolean} active
  * @param {number} intervalMs
+ * @param {{ background?: boolean }} [opts] `background`: keep this subscriber's polling while the tab is hidden
+ * (browser alerts the visitor turned on). Others only poll while visible.
  */
-export function useSharedPoll(key, reload, active, intervalMs) {
+export function useSharedPoll(key, reload, active, intervalMs, { background = false } = {}) {
   const latest = useRef(reload);
   latest.current = reload;
   useEffect(() => {
@@ -796,9 +826,11 @@ export function useSharedPoll(key, reload, active, intervalMs) {
       const subs = new Set();
       let last = Date.now();
       const tick = () => {
-        if (document.visibilityState !== "visible" || Date.now() - last < intervalMs - 1000) return;
+        const visible = document.visibilityState === "visible";
+        const due = [...subs].filter((s) => visible || s.background);
+        if (!due.length || Date.now() - last < intervalMs - 1000) return;
         last = Date.now();
-        for (const fn of subs) fn();
+        for (const s of due) s.run();
       };
       const id = setInterval(tick, intervalMs);
       document.addEventListener("visibilitychange", tick);
@@ -811,7 +843,7 @@ export function useSharedPoll(key, reload, active, intervalMs) {
       };
       sharedPolls.set(key, poll);
     }
-    const mine = () => latest.current();
+    const mine = { run: () => latest.current(), background };
     const joined = poll;
     joined.subs.add(mine);
     return () => {
@@ -821,5 +853,5 @@ export function useSharedPoll(key, reload, active, intervalMs) {
         sharedPolls.delete(key);
       }
     };
-  }, [key, active, intervalMs]);
+  }, [key, active, intervalMs, background]);
 }
