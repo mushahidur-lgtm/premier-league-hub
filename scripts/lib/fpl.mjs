@@ -28,7 +28,7 @@ export const STATUSES = /** @type {const} */ (["a", "d", "i", "s", "u", "n"]);
 /**
  * @typedef {{
  *   id: number, name: string, fullName: string, club: string, pos: string, price: number, owned: number | null,
- *   points: number | null, ppg: number | null, form: number | null, minutes: number | null, starts: number | null,
+ *   points: number | null, goals: number | null, assists: number | null, ppg: number | null, form: number | null, minutes: number | null, starts: number | null,
  *   status: string, chance: number | null, news: string, xg: number | null, xa: number | null,
  *   ep: number | null, espn: string | null, espnName: string | null, espnLast: string | null
  * }} FplPlayer
@@ -58,9 +58,45 @@ export function readRules(bootstrap) {
     perClub: int(g.squad_team_limit),
     budget: int(g.squad_total_spend), // tenths of £1m: 1000 = £100.0m
     sellOnFee: num(g.transfers_sell_on_fee),
+    // How many unused free transfers can be saved on top of the gameweek's one.
+    extraFreeTransfers: int(g.max_extra_free_transfers),
     perPosition,
     playLimits,
   };
+}
+
+/**
+ * FPL's chip windows, by FPL's own names ("wildcard", "freehit", "bboost", "3xc"): `number` of that chip can be
+ * played between gameweeks `start` and `stop`. Null when FPL sends no list (unknown, not "no chips"). Which
+ * chips a manager has used is not public.
+ * @param {any} bootstrap
+ */
+export function readChips(bootstrap) {
+  if (!Array.isArray(bootstrap?.chips)) return null;
+  return bootstrap.chips.flatMap((/** @type {any} */ c) => {
+    const name = c?.name;
+    const number = int(c?.number);
+    const start = int(c?.start_event);
+    const stop = int(c?.stop_event);
+    if (typeof name !== "string" || !/^[a-z0-9_]{1,20}$/.test(name)) return [];
+    if (number == null || number < 1 || start == null || start < 1 || stop == null || stop < start) return [];
+    return [{ name, number, start, stop, type: typeof c.chip_type === "string" ? c.chip_type.slice(0, 20) : null }];
+  });
+}
+
+/**
+ * "2026-27", from the earliest gameweek deadline FPL lists. FPL numbers players afresh each season, so anything
+ * saved by player id has to know which season it came from.
+ * @param {any} bootstrap
+ */
+export function readSeason(bootstrap) {
+  const times = (Array.isArray(bootstrap?.events) ? bootstrap.events : [])
+    .map((/** @type {any} */ e) => Date.parse(e?.deadline_time))
+    .filter(Number.isFinite);
+  if (!times.length) return null;
+  const first = new Date(Math.min(...times));
+  const year = first.getUTCMonth() >= 6 ? first.getUTCFullYear() : first.getUTCFullYear() - 1;
+  return `${year}-${String((year + 1) % 100).padStart(2, "0")}`;
 }
 
 /** @param {any} bootstrap */
@@ -106,6 +142,8 @@ export function readPlayers(bootstrap, teams, espnMatches, squads = []) {
       price,
       owned: num(e.selected_by_percent),
       points: int(e.total_points),
+      goals: int(e.goals_scored),
+      assists: int(e.assists),
       ppg: num(e.points_per_game),
       form: num(e.form),
       minutes: int(e.minutes),
@@ -183,7 +221,9 @@ export function buildFpl({ bootstrap, fixtures, clubs, now, espnMatches = null, 
       generatedAt,
       asOf: generatedAt,
       carriedOver: false,
+      season: readSeason(bootstrap),
       rules: readRules(bootstrap),
+      chips: readChips(bootstrap),
       gameweeks: { current, next },
       players,
       clubs: readClubFixtures(fixtures, map, current?.id ?? 0),

@@ -66,3 +66,18 @@ describe("matches by date", () => {
     expect(parseHash("#/matches?view=date&date=2026-02-30&show=x&who=y&club=<b>")).toEqual(base);
   });
 });
+
+describe("Fantasy planning views", () => {
+  it("parses, round-trips and titles the planner, captain and chip views", () => {
+    for (const [view, title] of [
+      ["planner", "Transfer planner"],
+      ["captain", "Captaincy"],
+      ["chips", "Chip planner"],
+    ]) {
+      const route = parseHash(`#/fpl?view=${view}`);
+      expect(route.view).toBe(view);
+      expect(toHash(route)).toBe(`#/fpl?view=${view}`);
+      expect(titleFor(route)).toBe(`${title} · Fantasy Premier League · Premier League Hub`);
+    }
+  });
+});

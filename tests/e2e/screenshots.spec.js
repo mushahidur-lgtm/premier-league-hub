@@ -1,7 +1,10 @@
 // README screenshots and the Open Graph image, taken from the production build with the recorded
 // fixtures. Not a test: skipped unless SHOTS=1 (`npm run screenshots`). Club crests are the one
 // thing fetched live (from ESPN's CDN), so the pictures show real crests.
+import { readFileSync } from "node:fs";
 import { test } from "@playwright/test";
+import { parseFpl } from "../../src/lib/fpl.js";
+import { applyTransfers } from "../../src/lib/squad.js";
 import { mockAll, RECORDED } from "./mock.js";
 import { sampleSquad } from "./seed-squad.js";
 import { seedFollows } from "./seed-follows.js";
@@ -180,4 +183,44 @@ test("open graph image", async ({ page }, info) => {
   }, stripes);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "public/og.png" });
+});
+
+/** The highest-scoring midfielder who can replace `out` without breaking a rule. */
+function affordable(squad, out) {
+  const fpl = parseFpl(JSON.parse(readFileSync(new URL("./fixtures/fpl.json", import.meta.url), "utf8")));
+  return [...fpl.players]
+    .sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
+    .find((p) => p.pos === out.pos && !applyTransfers(squad, [{ out: out.id, in: p.id }], fpl).problems.length);
+}
+
+test("fantasy planning", async ({ page }, info) => {
+  test.skip(info.project.name === "tablet");
+  const phone = info.project.name === "mobile" ? "-mobile" : "";
+  const seeded = sampleSquad();
+  await page.goto("./#/fpl");
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), seeded);
+  await page.goto("./#/fpl?view=planner");
+  await page.reload();
+  // Sell the first midfielder and buy the first player the search offers.
+  const out = JSON.parse(seeded.value).picks.find((p) => p.pos === "MID");
+  await page.getByLabel("Sell a player").selectOption(String(out.id));
+  const into = affordable(JSON.parse(seeded.value), out);
+  await page.getByLabel(`Replacement for ${out.name}`).fill(into.fullName);
+  await page.getByRole("button", { name: into.fullName }).first().click();
+  await page.getByLabel("Free transfers you have").selectOption("0");
+  await settle(page);
+  await page.getByRole("group", { name: "Scenarios" }).evaluate((el) => el.scrollIntoView());
+  await page.screenshot({ path: `${OUT}/fpl-planner${phone}.png` });
+  for (const view of ["captain", "chips"]) {
+    await page.goto(`./#/fpl?view=${view}`);
+    const table = page.getByRole("table", { name: view === "captain" ? "Captain candidates" : /Gameweek outlook/ });
+    await table.waitFor();
+    const top =
+      view === "captain"
+        ? page.getByRole("navigation", { name: "Fantasy Premier League views" })
+        : page.getByLabel("Compare the gameweeks in");
+    await top.evaluate((el) => el.scrollIntoView());
+    await settle(page);
+    await page.screenshot({ path: `${OUT}/fpl-${view}${phone}.png` });
+  }
 });

@@ -42,11 +42,17 @@ export function titleFor(route, ctx = {}) {
           ? `My squad planner · Fantasy Premier League · ${SITE_NAME}`
           : route.view === "fixtures"
             ? `Fixture difficulty · Fantasy Premier League · ${SITE_NAME}`
-            : route.view === "insights"
-              ? `Player insights · Fantasy Premier League · ${SITE_NAME}`
-              : route.view === "compare"
-                ? `Compare FPL players · ${SITE_NAME}`
-                : `Fantasy Premier League · ${SITE_NAME}`;
+            : route.view === "planner"
+              ? `Transfer planner · Fantasy Premier League · ${SITE_NAME}`
+              : route.view === "captain"
+                ? `Captaincy · Fantasy Premier League · ${SITE_NAME}`
+                : route.view === "chips"
+                  ? `Chip planner · Fantasy Premier League · ${SITE_NAME}`
+                  : route.view === "insights"
+                    ? `Player insights · Fantasy Premier League · ${SITE_NAME}`
+                    : route.view === "compare"
+                      ? `Compare FPL players · ${SITE_NAME}`
+                      : `Fantasy Premier League · ${SITE_NAME}`;
     case "search":
       return route.query ? `Search: ${route.query} · ${SITE_NAME}` : `Search · ${SITE_NAME}`;
     default:

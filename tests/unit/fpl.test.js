@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLUBS } from "../../src/config/clubs.js";
-import { buildFpl, readClubFixtures, readPlayers, readRules } from "../../scripts/lib/fpl.mjs";
+import { buildFpl, readChips, readClubFixtures, readPlayers, readRules } from "../../scripts/lib/fpl.mjs";
 import { validateFpl } from "../../scripts/lib/validate-data.mjs";
 import {
   availability,
@@ -66,7 +66,12 @@ function bootstrap({ players = 120, extra = [] } = {}) {
       squad_team_limit: 3,
       squad_total_spend: 1000,
       transfers_sell_on_fee: 0.5,
+      max_extra_free_transfers: 4,
     },
+    chips: [
+      { id: 1, name: "wildcard", number: 1, start_event: 2, stop_event: 19, chip_type: "transfer" },
+      { id: 4, name: "bboost", number: 1, start_event: 20, stop_event: 38, chip_type: "team" },
+    ],
     events: [
       { id: 10, deadline_time: "2026-11-06T18:30:00Z", finished: true, is_current: true },
       { id: 11, deadline_time: "2026-11-21T11:00:00Z", finished: false, is_next: true },
@@ -107,6 +112,7 @@ describe("FPL pipeline (scripts/lib/fpl.mjs)", () => {
       perPosition: { GKP: 2, DEF: 5, MID: 5, FWD: 3 },
       squadPlay: 11,
       playLimits: { GKP: [1, 1], DEF: [3, 5], MID: [2, 5], FWD: [1, 3] },
+      extraFreeTransfers: 4,
     });
     expect(readRules({})).toMatchObject({ squadSize: null, perClub: null, budget: null, sellOnFee: null });
   });
@@ -164,6 +170,72 @@ describe("FPL pipeline (scripts/lib/fpl.mjs)", () => {
     leak.players[0].news = "see 10.0.0.12";
     expect(validateFpl(leak, { clubSlugs: slugs })).toContain("fpl.json contains an IP address");
     expect(validateFpl(null, { clubSlugs: slugs })).toEqual(["fpl.json is not an object"]);
+  });
+});
+
+describe("FPL chips, season, goals and assists (version 4)", () => {
+  const built = () => buildFpl({ bootstrap: bootstrap(), fixtures, clubs, now }).fpl;
+  const ctx = { clubSlugs: slugs };
+
+  it("reads each chip window as FPL lists it", () => {
+    expect(readChips(bootstrap())).toEqual([
+      { name: "wildcard", number: 1, start: 2, stop: 19, type: "transfer" },
+      { name: "bboost", number: 1, start: 20, stop: 38, type: "team" },
+    ]);
+  });
+
+  it("is null, not empty, when FPL sends no chips; malformed entries are dropped", () => {
+    const b = bootstrap();
+    delete b.chips;
+    expect(readChips(b)).toBeNull();
+    expect(readChips({ chips: [{ name: "Bad Name!", number: 1, start_event: 1, stop_event: 2 }, null] })).toEqual([]);
+    expect(readChips({ chips: [{ name: "3xc", number: 1, start_event: 9, stop_event: 2 }] })).toEqual([]);
+  });
+
+  it("names the season from the first deadline, and keeps goals and assists", () => {
+    const b = bootstrap();
+    b.elements[0].goals_scored = 7;
+    b.elements[0].assists = 0;
+    const fpl = buildFpl({ bootstrap: b, fixtures, clubs, now }).fpl;
+    expect(fpl.season).toBe("2026-27");
+    expect(fpl.players[0]).toMatchObject({ goals: 7, assists: 0 });
+    expect(fpl.players[1]).toMatchObject({ goals: null, assists: null });
+    expect(validateFpl(fpl, ctx)).toEqual([]);
+    expect(parseFpl(fpl).players[0]).toMatchObject({ goals: 7, assists: 0 });
+  });
+
+  it("still accepts a file written before these fields existed (carry-over)", () => {
+    const old = built();
+    delete old.chips;
+    delete old.season;
+    delete old.rules.extraFreeTransfers;
+    for (const p of old.players) {
+      delete p.goals;
+      delete p.assists;
+    }
+    expect(validateFpl(old, ctx)).toEqual([]);
+    const parsed = parseFpl(old);
+    expect(parsed.chips).toBeNull();
+    expect(parsed.season).toBeNull();
+    expect(parsed.rules.extraFreeTransfers).toBeNull();
+    expect(parsed.players[0].goals).toBeNull();
+  });
+
+  it("rejects a malformed chip list, season or transfer rule", () => {
+    const bad = built();
+    bad.chips = [{ name: "wildcard", number: 1, start: 5, stop: 2, type: "transfer" }];
+    bad.season = "soon";
+    bad.rules.extraFreeTransfers = "4";
+    expect(validateFpl(bad, ctx)).toEqual(
+      expect.arrayContaining(["chips malformed", "season malformed", "rules malformed"]),
+    );
+  });
+
+  it("revives its own saved copy with chips and season", () => {
+    const once = parseFpl(JSON.parse(JSON.stringify(built())));
+    const again = parseFpl(JSON.parse(JSON.stringify(once)));
+    expect(again.chips).toEqual(once.chips);
+    expect(again.season).toBe("2026-27");
   });
 });
 

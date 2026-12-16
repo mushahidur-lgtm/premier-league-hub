@@ -1112,9 +1112,35 @@ succeeded; live `version.json` read `b19f2874`, `npm run smoke` passed and My Fo
 
 #### Phase 3: FPL (goal 3)
 
-- [ ] Scenarios (several out and in), validation through `squad.js`; free transfers typed in; hit value labelled
-- [ ] Captain view (components shown, no score); chip planner from `chips` (add to `fpl.json`, validated)
-- [ ] Snapshots, compare, JSON export/import with size and field checks
+- [x] Scenarios (several out and in), validation through `squad.js`; free transfers typed in; hit value labelled
+- [x] Captain view (components shown, no score); chip planner from `chips` (add to `fpl.json`, validated)
+- [x] Snapshots, compare, JSON export/import with size and field checks
+
+**Built 2026-12-16; committed with the owner’s approval, not yet pushed or deployed.**
+
+- Evidence: `npm run check` passes (58 files / 1009 unit tests, was 941; main chunk 98.50 KB gzip, was 98.18; Fantasy
+  chunk 26.3 KB). Full `npx playwright test --workers=3` on the finished code: 263 passed, 91 skipped by design, 0
+  failed. `node scripts/fetch-data.mjs` wrote a valid `fpl.json` from live FPL data (season 2026-27, 8 chip windows,
+  577 players), and the chip, captain and planner views showed it without console errors.
+- Partial against the spec: chip "scenarios" are one plan per chip window plus the gameweeks of a window side by side;
+  two whole chip plans can't be compared with each other. No printable squad summary (optional).
+- The recorded e2e `fpl.json` (20 November) now also carries goals, assists, chips, season and the transfer rule taken
+  from FPL on 16 December.
+- Added to `fpl.json`: `season`, `chips`, `rules.extraFreeTransfers`, players' `goals` and `assists`; all optional on
+  read, so a carried-over older file still validates and the chip view says the list is missing. `CACHE_VERSION` 8.
+- Storage: `plh-fpl-scenarios-v1`, `plh-fpl-chips-v1`, `plh-fpl-snapshots-v1`, each stamped with the season.
+  `plh-fpl-squad-v1` unchanged.
+- Routes: `#/fpl?view=planner|captain|chips`; snapshots sit under My squad.
+- Assumptions, labelled in the UI because FPL's data does not state them: 4 points per extra transfer (editable), one
+  more free transfer each gameweek, no hit with a Wildcard or Free Hit, one chip a gameweek.
+- Decisions: the club-limit message now names the club (it showed the slug); blank and double gameweeks come from
+  `league.json` (all fixtures), FPL's difficulty from `fpl.json` (next six gameweeks only); `transfers_cap` is not
+  used (meaning not confirmed); no multi-gameweek projection (FPL gives
+  the next one only).
+- Requests: none added except `league.json` on the chip view (already used elsewhere, same cache). Pipeline: the same
+  two FPL responses. No CI change.
+- Not checked: a real phone or screen reader; a double or blank gameweek in live data (tested with altered data);
+  a season rollover; keyboard focus on the existing Reset squad confirmation (from before this phase, it drops focus).
 
 #### Phase 4: monitoring (goal 4)
 

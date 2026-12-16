@@ -7,6 +7,7 @@
  * price paid; removing him returns FPL's selling price (sellingPrice). Nothing saved is silently dropped:
  * a player who has left FPL's list stays, marked, and makes the squad invalid until removed.
  */
+import { clubBySlug } from "../config/clubs.js";
 import { POSITIONS, sellingPrice } from "./fpl.js";
 
 /**
@@ -266,11 +267,13 @@ export function setArmband(
 
 /**
  * Everything wrong with the squad, in words. `valid` is true only when FPL's rules are known and none is
- * broken, with 15 picked, a legal XI, a captain and a vice-captain.
+ * broken, with 15 picked, a legal XI, a captain and a vice-captain. `armbands: false` leaves the last two out,
+ * for judging a set of transfers (the armbands are chosen after it is applied).
  * @param {Squad} squad
  * @param {Fpl} fpl
+ * @param {{ armbands?: boolean }} [opts]
  */
-export function checkSquad(squad, fpl) {
+export function checkSquad(squad, fpl, { armbands = true } = {}) {
   const rules = squadRules(fpl);
   if (!rules) return { valid: false, problems: ["FPL’s squad rules are unavailable, so this squad can’t be checked."] };
   /** @type {string[]} */
@@ -288,16 +291,100 @@ export function checkSquad(squad, fpl) {
     if (counts[pos] > rules.perPosition[pos])
       problems.push(`Too many ${pos}: ${counts[pos]}, the limit is ${rules.perPosition[pos]}.`);
   for (const [club, n] of clubCounts(squad, fpl))
-    if (n > rules.perClub) problems.push(`${n} players from ${club}: FPL allows ${rules.perClub} from one club.`);
+    if (n > rules.perClub)
+      problems.push(`${n} players from ${clubBySlug(club)?.name ?? club}: FPL allows ${rules.perClub} from one club.`);
   if (squad.bank < 0) problems.push("You have spent more than the budget.");
   const starters = squad.picks.filter((p) => p.start);
   const xi = countByPos(starters);
   if (starters.length !== rules.play) problems.push(`The starting XI has ${starters.length} of ${rules.play} players.`);
   else if (POSITIONS.some((p) => xi[p] < rules.playLimits[p][0] || xi[p] > rules.playLimits[p][1]))
     problems.push(`${formationOf(squad)} isn’t a formation FPL allows.`);
-  if (squad.captain == null) problems.push("Choose a captain from the starting XI.");
-  if (squad.vice == null) problems.push("Choose a vice-captain from the starting XI.");
+  if (armbands && squad.captain == null) problems.push("Choose a captain from the starting XI.");
+  if (armbands && squad.vice == null) problems.push("Choose a vice-captain from the starting XI.");
   return { valid: problems.length === 0, problems };
+}
+
+/** @typedef {{ out: number, in: number | null }} Move */
+/** @typedef {{ text: string, fix: string }} Problem */
+
+/**
+ * Several transfers made together, as FPL does them: every player out is sold first, then the players in take
+ * their places (same position, same spot in the XI or on the bench), and the finished squad is judged. So the
+ * order of the moves never matters. A move that can't be made is left out and explained. The squad passed in is
+ * not changed. A sold captain's armband is not handed on.
+ * @param {Squad} squad
+ * @param {Move[]} moves
+ * @param {Fpl} fpl
+ * @returns {{ squad: Squad, problems: Problem[] }}
+ */
+export function applyTransfers(squad, moves, fpl) {
+  const rules = squadRules(fpl);
+  if (!rules)
+    return {
+      squad,
+      problems: [{ text: "FPL’s squad rules are unavailable, so transfers can’t be checked.", fix: "Try later." }],
+    };
+  const byId = new Map(fpl.players.map((p) => [p.id, p]));
+  const held = new Map(squad.picks.map((p) => [p.id, p]));
+  /** @type {Problem[]} */
+  const problems = [];
+  const bad = (/** @type {string} */ text, /** @type {string} */ fix) => problems.push({ text, fix });
+  /** @type {Map<number, FplPlayer>} player out → player in */
+  const swaps = new Map();
+  const sold = new Set(moves.map((m) => m.out));
+  const bought = new Set();
+  for (const move of moves) {
+    const pick = held.get(move.out);
+    if (!pick) {
+      bad("A player you are selling isn’t in your squad.", "Remove that transfer.");
+      continue;
+    }
+    if (move.in == null) {
+      bad(`Choose a replacement for ${pick.name}.`, "Pick a player in, or remove the transfer.");
+      continue;
+    }
+    const incoming = byId.get(move.in);
+    if (!incoming) {
+      bad(`The replacement for ${pick.name} is no longer in FPL’s list.`, "Choose another player.");
+      continue;
+    }
+    const name = incoming.name;
+    if (swaps.has(move.out)) bad(`${pick.name} is being sold twice.`, "Remove one of those transfers.");
+    else if (sold.has(incoming.id)) bad(`You can’t sell and buy the same player (${name}).`, "Remove that transfer.");
+    else if (held.has(incoming.id)) bad(`${name} is already in your squad.`, "Choose another player.");
+    else if (bought.has(incoming.id)) bad(`${name} is chosen twice.`, "Choose a different replacement for one.");
+    else if (incoming.pos !== pick.pos)
+      bad(`${name} can’t replace ${pick.name}: they play in different positions.`, `Choose a ${pick.pos}.`);
+    else {
+      swaps.set(move.out, incoming);
+      bought.add(incoming.id);
+    }
+  }
+  let bank = squad.bank;
+  for (const [out, incoming] of swaps) {
+    const pick = /** @type {Pick} */ (held.get(out));
+    bank += sellsFor(pick, byId.get(out) ?? null, rules.fee) - incoming.price;
+  }
+  const after = {
+    ...squad,
+    bank,
+    picks: squad.picks.map((p) => {
+      const incoming = swaps.get(p.id);
+      return incoming ? toPick(incoming, p.start) : p;
+    }),
+    captain: swaps.has(squad.captain ?? -1) ? null : squad.captain,
+    vice: swaps.has(squad.vice ?? -1) ? null : squad.vice,
+  };
+  for (const text of checkSquad(after, fpl, { armbands: false }).problems) {
+    const fix =
+      after.bank < 0 && text.includes("than the budget")
+        ? `You are £${(-after.bank / 10).toFixed(1)}m short: choose a cheaper replacement, or sell another player.`
+        : text.includes("from one club")
+          ? "Sell another of that club’s players, or choose a replacement from another club."
+          : "Put this right in My squad first.";
+    bad(text, fix);
+  }
+  return { squad: after, problems };
 }
 
 /**

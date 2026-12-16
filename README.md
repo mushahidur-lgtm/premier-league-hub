@@ -13,29 +13,35 @@ Live: **https://mushahidur.gitlab.io/premier-league-hub/** · Source: [GitLab](h
 Taken by Playwright from the production build (`npm run screenshots`) with the recorded e2e fixtures. Club crests are
 live from ESPN's CDN. The injury story in the squad shot is the made-up fixture story the e2e tests use for rule 3.
 
-| League home                                                   | League home at 375 px                                                         |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| ![League home](docs/screenshots/home.png)                     | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
-| **My Football**                                               | **My Football at 375 px**                                                     |
-| ![My Football](docs/screenshots/my-football.png)              | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
-| **Matchday**                                                  | **Match centre**                                                              |
-| ![Matchday](docs/screenshots/matchday.png)                    | ![Match centre](docs/screenshots/match.png)                                   |
-| **Matches by date**                                           | **Matches by date on a phone**                                                |
-| ![Matches by date](docs/screenshots/matches-date.png)         | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
-| **Line-ups on the pitch**                                     | **Club page**                                                                 |
-| ![Line-ups on the pitch](docs/screenshots/lineups.png)        | ![Club page](docs/screenshots/club.png)                                       |
-| **Fantasy squad planner**                                     | **Fixture difficulty**                                                        |
-| ![Fantasy squad planner](docs/screenshots/fpl-squad.png)      | ![Fixture difficulty](docs/screenshots/fpl-fixtures.png)                      |
-| **Player profile**                                            | **Compare two players**                                                       |
-| ![Player profile](docs/screenshots/player.png)                | ![Compare two players](docs/screenshots/compare.png)                          |
-| **FPL transfer assistant**                                    | **Squad with an injury note from the news**                                   |
-| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png) | ![Squad with an injury note from the news](docs/screenshots/squad-injury.png) |
-| **Fixtures by gameweek**                                      | **Top scorers and assists**                                                   |
-| ![Fixtures by gameweek](docs/screenshots/gameweek.png)        | ![Top scorers and assists](docs/screenshots/leaders.png)                      |
-| **Team statistics**                                           | **Position by gameweek**                                                      |
-| ![Team statistics](docs/screenshots/stats-teams.png)          | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
-| **Transfers and contracts**                                   | **Position by gameweek on a phone**                                           |
-| ![Transfers and contracts](docs/screenshots/transfers.png)    | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
+| League home                                                     | League home at 375 px                                                         |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![League home](docs/screenshots/home.png)                       | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
+| **My Football**                                                 | **My Football at 375 px**                                                     |
+| ![My Football](docs/screenshots/my-football.png)                | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
+| **Matchday**                                                    | **Match centre**                                                              |
+| ![Matchday](docs/screenshots/matchday.png)                      | ![Match centre](docs/screenshots/match.png)                                   |
+| **Matches by date**                                             | **Matches by date on a phone**                                                |
+| ![Matches by date](docs/screenshots/matches-date.png)           | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
+| **Line-ups on the pitch**                                       | **Club page**                                                                 |
+| ![Line-ups on the pitch](docs/screenshots/lineups.png)          | ![Club page](docs/screenshots/club.png)                                       |
+| **Fantasy squad planner**                                       | **Fixture difficulty**                                                        |
+| ![Fantasy squad planner](docs/screenshots/fpl-squad.png)        | ![Fixture difficulty](docs/screenshots/fpl-fixtures.png)                      |
+| **FPL transfer planner**                                        | **Captaincy figures**                                                         |
+| ![FPL transfer planner](docs/screenshots/fpl-planner.png)       | ![Captaincy figures](docs/screenshots/fpl-captain.png)                        |
+| **Chip planner**                                                | **Transfer planner at 375 px**                                                |
+| ![Chip planner](docs/screenshots/fpl-chips.png)                 | ![Transfer planner at 375 px](docs/screenshots/fpl-planner-mobile.png)        |
+| **Captaincy at 375 px**                                         | **Chip planner at 375 px**                                                    |
+| ![Captaincy at 375 px](docs/screenshots/fpl-captain-mobile.png) | ![Chip planner at 375 px](docs/screenshots/fpl-chips-mobile.png)              |
+| **Player profile**                                              | **Compare two players**                                                       |
+| ![Player profile](docs/screenshots/player.png)                  | ![Compare two players](docs/screenshots/compare.png)                          |
+| **FPL transfer assistant**                                      | **Squad with an injury note from the news**                                   |
+| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png)   | ![Squad with an injury note from the news](docs/screenshots/squad-injury.png) |
+| **Fixtures by gameweek**                                        | **Top scorers and assists**                                                   |
+| ![Fixtures by gameweek](docs/screenshots/gameweek.png)          | ![Top scorers and assists](docs/screenshots/leaders.png)                      |
+| **Team statistics**                                             | **Position by gameweek**                                                      |
+| ![Team statistics](docs/screenshots/stats-teams.png)            | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
+| **Transfers and contracts**                                     | **Position by gameweek on a phone**                                           |
+| ![Transfers and contracts](docs/screenshots/transfers.png)      | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
 
 ## What's on it
 
@@ -107,7 +113,21 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   - _My squad_: a planner on a pitch. 15 players (2 goalkeepers, 5 defenders, 5 midfielders, 3 forwards), a starting XI
     and four substitutes, captain and vice-captain, FPL's formation limits, budget and three-per-club rule, with what
     is still wrong spelled out. Transfers show before and after and use FPL's selling price. Saved in this browser only
-    (`localStorage`); it never connects to an FPL account.
+    (`localStorage`); it never connects to an FPL account. Below it, _snapshots_: up to 10 named copies of the squad,
+    compared side by side (players, price changes, bank, formation, captain and FPL's next-gameweek projection),
+    loaded back, or exported and imported as a JSON file (checked field by field, 100 KB limit). A copy from another
+    season can't be loaded, because FPL renumbers players.
+  - _Transfer planner_: up to five scenarios of several players out and in, checked together against FPL's squad
+    rules, each problem with a way to fix it. You type how many free transfers you have (FPL doesn't publish it). The
+    cost of each extra one (4 points, editable), the one-a-gameweek roll-over and a Wildcard or Free Hit costing
+    nothing are labelled assumptions, because FPL's data doesn't state them. The projected change is FPL's for the
+    next gameweek only. Nothing changes your squad until you apply a scenario.
+  - _Captain_: your XI (and anyone you add) with FPL's projected points, form, share of minutes, goals, assists, xG,
+    xA, next fixture and availability, ordered by whichever you choose. No score is calculated; missing figures and
+    small samples (under 270 minutes) are marked. The armband changes only when you press it.
+  - _Chips_: FPL's chip windows, your own ticks for the chips you have used and the gameweek you plan each for, and
+    the gameweeks of a window side by side: blank and double clubs and how many matches your XI and bench have.
+    Fixtures are those currently scheduled, so later blanks and doubles may not show yet.
   - _Fixtures_: every club's next five gameweeks with FPL's difficulty (number, home or away), blanks and doubles.
   - _Insights_: best by position, value, improving form, minutes, favourable fixtures and availability concerns, each
     with how it is worked out. Statistics, not predictions.
@@ -177,8 +197,12 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
   `items`, `error`, `ms`) and `rosters[]` (`club`, `ok`, `players`, `error`), plus a `league` summary.
 - `data/fpl.json` (read only by the FPL page): FPL's pickable players (price in tenths of £1m, ownership, points,
   points per match, form, minutes, starts, status, chance of playing, news, xG, xA, projected points, and the ESPN
-  id and name where the player is matched: a profile link, and the injury cross-check against headlines), each club's matches played and next six gameweeks' fixtures
-  with FPL's difficulty, the current and next gameweek with its deadline, and the squad rules from FPL's settings (size, budget, club limit and formation limits).
+  id and name where the player is matched: a profile link, and the injury cross-check against headlines, goals and
+  assists), the season, FPL's chip windows, each club's matches played and next six gameweeks' fixtures
+  with FPL's difficulty, the current and next gameweek with its deadline, and the squad rules from FPL's settings (size, budget, club limit, formation limits and how many free transfers can be saved). The chip planner's blank and double gameweeks
+  come from `league.json`, which has every fixture. `season` is not an FPL field: it is worked out from the earliest
+  gameweek deadline (July onwards counts as the new season), so saved squads can tell one season's player ids from
+  another's.
   Built from the two FPL responses league.json already fetches (no extra requests). If they can't be used, the live
   file is carried over unchanged (`carriedOver: true`, its own `asOf`); it never stops the news deploy.
 - `data/stats.json` (read only by the Statistics page): ESPN's season team statistics for this season and last, from
@@ -252,8 +276,10 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 3 
 - **Two loud elements.** A charcoal scoreboard slab (`.board` in `index.css`, the same in both themes, re-pointing the
   colour tokens so anything inside stays AA) and the turf pitch (`components/Pitch.jsx`, used by line-ups and the
   squad planner). Everything else stays flat.
-- **Fantasy rules come from FPL.** `lib/squad.js` checks a squad against the settings in `fpl.json`; if any rule is
-  missing, no squad is ever called valid.
+- **Fantasy rules come from FPL.** `lib/squad.js` checks a squad, or several transfers made together, against the
+  settings in `fpl.json`; if any rule is missing, nothing is ever called valid. What FPL's data doesn't say (the
+  points cost of a transfer, what a chip does, which chips a manager has used) is typed in by the visitor or labelled
+  as an assumption, and no captaincy or transfer score is invented.
 - **Hash routing** (`#/`, `#/club/<slug>`, `#/match/<id>`, `#/search?q=`), parsed in `src/lib/route.js`, so any route
   survives a refresh on GitLab Pages without a 404 fallback. Every route but home is lazy-loaded; the main chunk is
   about 96 KB gzipped (budget 150 KB).

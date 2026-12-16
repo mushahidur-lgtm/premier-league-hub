@@ -283,6 +283,19 @@ export function validateFpl(fpl, { clubSlugs }) {
     !Object.values(r.playLimits ?? {}).every((v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger))
   )
     p.push("rules malformed");
+  // Fields added in version 4: a file written before them (carried over from the live site) has none.
+  if (isObj(r) && !intOrNull(r.extraFreeTransfers ?? null) && !p.includes("rules malformed")) p.push("rules malformed");
+  if (fpl.season != null && !(typeof fpl.season === "string" && /^\d{4}-\d{2}$/.test(fpl.season)))
+    p.push("season malformed");
+  const chip = (/** @type {any} */ c) =>
+    isObj(c) &&
+    typeof c.name === "string" &&
+    /^[a-z0-9_]{1,20}$/.test(c.name) &&
+    [c.number, c.start, c.stop].every((n) => Number.isInteger(n) && n >= 1) &&
+    c.stop >= c.start &&
+    (c.type === null || typeof c.type === "string");
+  if (fpl.chips != null && !(Array.isArray(fpl.chips) && fpl.chips.length <= 40 && fpl.chips.every(chip)))
+    p.push("chips malformed");
   const gw = (/** @type {any} */ g) =>
     g === null || (isObj(g) && Number.isInteger(g.id) && (g.deadline === null || isIso(g.deadline)));
   if (!isObj(fpl.gameweeks) || !gw(fpl.gameweeks.current) || !gw(fpl.gameweeks.next)) p.push("gameweeks malformed");
@@ -302,7 +315,8 @@ export function validateFpl(fpl, { clubSlugs }) {
         !(x.espn === null || (typeof x.espn === "string" && /^\d+$/.test(x.espn))) ||
         !["espnName", "espnLast"].every((k) => x[k] == null || typeof x[k] === "string") ||
         !["owned", "ppg", "form", "xg", "xa", "ep"].every((k) => numOrNull(x[k])) ||
-        !["points", "minutes", "starts", "chance"].every((k) => intOrNull(x[k])),
+        !["points", "minutes", "starts", "chance"].every((k) => intOrNull(x[k])) ||
+        !["goals", "assists"].every((k) => intOrNull(x[k] ?? null)),
     );
     if (bad.length) p.push(`${bad.length} players malformed`);
   }

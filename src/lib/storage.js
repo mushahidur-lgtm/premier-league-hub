@@ -3,7 +3,7 @@
  * Small localStorage helpers. Storage can be unavailable (private mode,
  * blocked site data), so every access is guarded and the app works without it.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { clubBySlug } from "../config/clubs.js";
 
 /** Prefix for every key this site writes, so it never collides with another app on the same origin. */
@@ -142,4 +142,69 @@ export function boundedPut(cache, key, value, max) {
     .slice(0, keys.length - max)
     .forEach((k) => delete cache[k]);
   return cache;
+}
+
+/*
+ * A stored JSON value shared between components and tabs. When storage refuses a write, the text is kept in
+ * memory for this page load and `write` says so, so the page can tell the visitor it wasn't saved.
+ */
+/** @type {Map<string, string>} */
+const unsaved = new Map();
+const textSubscribers = new Set();
+
+function readText(/** @type {string} */ key) {
+  if (unsaved.has(key)) return /** @type {string} */ (unsaved.get(key));
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** @param {() => void} notify */
+function subscribeText(notify) {
+  textSubscribers.add(notify);
+  if (typeof window !== "undefined") window.addEventListener("storage", notify);
+  return () => {
+    textSubscribers.delete(notify);
+    if (typeof window !== "undefined") window.removeEventListener("storage", notify);
+  };
+}
+
+/**
+ * The value under `key`, parsed (null when missing or not JSON; the caller checks its shape), and a writer that
+ * returns false when the browser would not keep it.
+ * @param {string} key
+ * @returns {[unknown, (value: unknown) => boolean]}
+ */
+export function useStoredJSON(key) {
+  const text = useSyncExternalStore(
+    subscribeText,
+    () => readText(key),
+    () => null,
+  );
+  const value = useMemo(() => {
+    try {
+      return text == null ? null : JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }, [text]);
+  const write = useCallback(
+    (/** @type {unknown} */ next) => {
+      const raw = JSON.stringify(next);
+      let kept = true;
+      try {
+        localStorage.setItem(key, raw);
+        unsaved.delete(key);
+      } catch {
+        unsaved.set(key, raw);
+        kept = false;
+      }
+      textSubscribers.forEach((fn) => fn());
+      return kept;
+    },
+    [key],
+  );
+  return [value, write];
 }

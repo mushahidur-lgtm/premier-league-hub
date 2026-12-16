@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import Alerts from "../../src/components/Alerts.jsx";
 import { AlertSettings } from "../../src/components/AlertSettings.jsx";
 import DateView from "../../src/components/DateView.jsx";
-import { clearMemo, refreshAll, resetSourceState } from "../../src/lib/data.js";
+import { CACHE_KEY, clearMemo, refreshAll, resetSourceState } from "../../src/lib/data.js";
 import { resetFollows } from "../../src/lib/follows.js";
 import { getPrefs, resetNotify, setPrefs } from "../../src/lib/notify.js";
 import { PINS_KEY, resetPins } from "../../src/lib/pins.js";
@@ -121,7 +121,7 @@ describe("date view", () => {
   it("does not save a month of matches in the browser", async () => {
     view();
     await waitFor(() => expect(cards()).toHaveLength(2));
-    expect(Object.keys(JSON.parse(localStorage.getItem("plh-cache-v7") ?? "{}"))).not.toContain("months:202612");
+    expect(Object.keys(JSON.parse(localStorage.getItem(CACHE_KEY) ?? "{}"))).not.toContain("months:202612");
   });
 });
 
@@ -161,7 +161,7 @@ describe("alerts", () => {
 
     // A second tab that saw the score before the goal and now sees it: already given.
     resetSourceState();
-    localStorage.removeItem("plh-cache-v7");
+    localStorage.removeItem(CACHE_KEY);
     events = [event("1", "2026-12-19T15:00Z", "in", ARS, CHE, { h: 0 })];
     clearMemo();
     render(<Alerts />);

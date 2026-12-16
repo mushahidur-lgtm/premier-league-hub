@@ -37,6 +37,7 @@ export const STATUS_NAMES = {
 /**
  * @typedef {{ id: number, name: string, fullName: string, club: string, pos: "GKP" | "DEF" | "MID" | "FWD",
  *   price: number, owned: number | null, points: number | null, ppg: number | null, form: number | null,
+ *   goals: number | null, assists: number | null,
  *   minutes: number | null, starts: number | null, status: keyof typeof STATUS_NAMES, chance: number | null,
  *   news: string, xg: number | null, xa: number | null, ep: number | null, espn: string | null,
  *   espnName: string | null, espnLast: string | null }} FplPlayer
@@ -44,9 +45,11 @@ export const STATUS_NAMES = {
  * @typedef {{ id: number, deadline: Date | null, finished: boolean }} FplGameweek
  * @typedef {{ squadSize: number | null, squadPlay: number | null, perClub: number | null, budget: number | null,
  *   sellOnFee: number | null, perPosition: Record<"GKP" | "DEF" | "MID" | "FWD", number> | null,
- *   playLimits: Record<"GKP" | "DEF" | "MID" | "FWD", [number, number]> | null }} FplRules
+ *   playLimits: Record<"GKP" | "DEF" | "MID" | "FWD", [number, number]> | null,
+ *   extraFreeTransfers: number | null }} FplRules
+ * @typedef {{ name: string, number: number, start: number, stop: number, type: string | null }} FplChip
  * @typedef {{ generatedAt: Date | null, asOf: Date | null, carriedOver: boolean, rules: FplRules,
- *   current: FplGameweek | null, next: FplGameweek | null, players: FplPlayer[],
+ *   season: string | null, chips: FplChip[] | null, current: FplGameweek | null, next: FplGameweek | null, players: FplPlayer[],
  *   clubs: Record<string, { played: number, fixtures: FplFixture[] }> }} Fpl
  */
 
@@ -93,6 +96,8 @@ export function parseFpl(json) {
       price: p.price,
       owned: numOrNull(p.owned),
       points: intOrNull(p.points),
+      goals: intOrNull(p.goals),
+      assists: intOrNull(p.assists),
       ppg: numOrNull(p.ppg),
       form: numOrNull(p.form),
       minutes: intOrNull(p.minutes),
@@ -133,10 +138,22 @@ export function parseFpl(json) {
       perClub: intOrNull(r.perClub),
       budget: intOrNull(r.budget),
       sellOnFee: numOrNull(r.sellOnFee),
+      extraFreeTransfers: intOrNull(r.extraFreeTransfers),
       squadPlay: intOrNull(r.squadPlay),
       perPosition: perPositionOf(r.perPosition, Number.isInteger),
       playLimits: perPositionOf(r.playLimits, (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)),
     },
+    season: typeof f.season === "string" && /^\d{4}-\d{2}$/.test(f.season) ? f.season : null,
+    // Null when the file has no chip list at all: unknown, which is not the same as "no chips".
+    chips: Array.isArray(f.chips)
+      ? f.chips.filter(
+          (/** @type {any} */ c) =>
+            isObj(c) &&
+            typeof c.name === "string" &&
+            [c.number, c.start, c.stop].every(Number.isInteger) &&
+            c.stop >= c.start,
+        )
+      : null,
     current: gameweek(isObj(f.gameweeks) ? f.gameweeks.current : f.current),
     next: gameweek(isObj(f.gameweeks) ? f.gameweeks.next : f.next),
     players,

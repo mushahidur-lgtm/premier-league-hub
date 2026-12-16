@@ -24,7 +24,10 @@ import { toHash } from "../lib/route.js";
 import { blockedReason, emptySquad, parseSavedSquad, SQUAD_KEY, squadRules } from "../lib/squad.js";
 import { readJSON, writeJSON } from "../lib/storage.js";
 import { titleFor } from "../lib/titles.js";
+import { CaptainView } from "./FplCaptain.jsx";
+import { ChipsView } from "./FplChips.jsx";
 import { FixturesView, InsightsView } from "./FplInsights.jsx";
+import { PlannerView } from "./FplPlanner.jsx";
 import {
   actionLink,
   control,
@@ -44,6 +47,7 @@ import {
   SortSelect,
   useReported,
 } from "./FplShared.jsx";
+import { Snapshots } from "./FplSnapshots.jsx";
 import { Stat } from "./Stat.jsx";
 import SquadView from "./SquadView.jsx";
 import { Board, Countdown, FreshnessLine, Section, useStories, useTitle } from "./ui.jsx";
@@ -51,6 +55,9 @@ import { Board, Countdown, FreshnessLine, Section, useStories, useTitle } from "
 const VIEWS = [
   ["players", "Players"],
   ["squad", "My squad"],
+  ["planner", "Transfer planner"],
+  ["captain", "Captain"],
+  ["chips", "Chips"],
   ["assistant", "Transfer assistant"],
   ["fixtures", "Fixtures"],
   ["insights", "Insights"],
@@ -433,6 +440,22 @@ function CompareView({ fpl, route, go }) {
   );
 }
 
+/** The chip planner also needs every scheduled fixture, which is in league.json. */
+function Chips({ fpl, squad }) {
+  const league = useSource("league");
+  return (
+    <>
+      <ChipsView
+        fpl={fpl}
+        squad={squad}
+        fixtures={league.data?.fixtures ?? null}
+        loading={league.status === "loading"}
+      />
+      <FreshnessLine label="Fixtures: Fantasy Premier League, via this site's pipeline" at={league.asOf} />
+    </>
+  );
+}
+
 /** The slab at the top of every Fantasy view: gameweek, deadline, what's listed and the way in. */
 function Dashboard({ fpl, saved, viewHref, compact }) {
   const gw = fpl?.next;
@@ -564,14 +587,25 @@ export default function FplPage({ route }) {
         {(fpl) => (
           <Reports.Provider value={reports}>
             {route.view === "squad" ? (
-              <SquadView
-                fpl={fpl}
-                route={route}
-                go={go}
-                squad={planner.squad}
-                onChange={planner.onChange}
-                onReset={planner.onReset}
-              />
+              <>
+                <SquadView
+                  fpl={fpl}
+                  route={route}
+                  go={go}
+                  squad={planner.squad}
+                  onChange={planner.onChange}
+                  onReset={planner.onReset}
+                />
+                <div className="mt-8">
+                  <Snapshots fpl={fpl} squad={planner.squad} onChange={planner.onChange} />
+                </div>
+              </>
+            ) : route.view === "planner" ? (
+              <PlannerView fpl={fpl} squad={planner.squad} onChange={planner.onChange} />
+            ) : route.view === "captain" ? (
+              <CaptainView fpl={fpl} squad={planner.squad} onChange={planner.onChange} />
+            ) : route.view === "chips" ? (
+              <Chips fpl={fpl} squad={planner.squad} />
             ) : route.view === "fixtures" ? (
               <FixturesView fpl={fpl} />
             ) : route.view === "insights" ? (

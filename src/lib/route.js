@@ -19,14 +19,25 @@ import { isDayKey } from "./fixtures.js";
  * @typedef {{ view: FplView, pos: string | null, club: string | null,
  *   max: number | null, sort: string | null, out: string | null, bank: number | null, paid: number | null,
  *   gws: number | null, doubtful: boolean, regular: boolean, a: string | null, b: string | null }} FplRoute
- * @typedef {"players" | "squad" | "assistant" | "fixtures" | "insights" | "compare"} FplView
+ * @typedef {"players" | "squad" | "planner" | "captain" | "chips" | "assistant" | "fixtures" | "insights"
+ *   | "compare"} FplView
  * Prices (`max`, `bank`, `paid`) are in tenths of £1m, as FPL stores them.
  */
 
 export const FPL_POSITIONS = ["GKP", "DEF", "MID", "FWD"];
 export const FPL_GAMEWEEKS = [1, 3, 5];
 /** @type {FplView[]} */
-export const FPL_VIEWS = ["players", "squad", "assistant", "fixtures", "insights", "compare"];
+export const FPL_VIEWS = [
+  "players",
+  "squad",
+  "planner",
+  "captain",
+  "chips",
+  "assistant",
+  "fixtures",
+  "insights",
+  "compare",
+];
 
 /** @type {SearchType[]} */
 export const SEARCH_TYPES = ["clubs", "players", "fixtures", "stories"];
