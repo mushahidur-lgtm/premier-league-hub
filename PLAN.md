@@ -1511,6 +1511,10 @@ Incomplete or unsupported, stated plainly:
 - Unofficial sources (ESPN, FPL) can change or be withdrawn without notice; the site keeps last-good copies and says
   when data is old. The owner still carries the terms-of-use risk.
 
+**Deployed 2026-12-17 (Phase 9):** `ba6bb7b`, `efd4f58` and `76547f0` pushed to GitLab and GitHub (owner pre-approved once
+tests passed). GitLab pipeline 3214751841 succeeded (`test` 134 s, `pages` 50 s, `smoke` 23 s); live `version.json` read
+`76547f07`; the live `meta.json` has no `url` or `error` fields; `npm run smoke` passed.
+
 ### Requests and CI minutes
 
 - Dashboard: standings, scoreboard, three same-origin files, plus at most one roster per club with a followed player
