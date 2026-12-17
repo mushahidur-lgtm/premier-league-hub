@@ -1352,6 +1352,10 @@ for 2006-07 and 2011-12, none for 2020-21. A full build: 336 requests in 3.9 s, 
 - Both are implemented (the carry-over reads `archive-data/` first). **Recommendation: B**, for reliability and zero CI
   cost; choose A only to keep ESPN-derived files out of the repo. Nothing is committed until the owner decides.
 
+**Deployed 2026-12-17:** `6e411c1` and `664f016` pushed to GitLab and GitHub with the owner's approval; GitLab pipeline
+3211009174 succeeded; live `version.json` read `664f016e`, `npm run smoke` passed, `archive/index.json` is served and
+the archive page opened on the live site (2015-16 table) with no console errors.
+
 **Phase 6 outcome:** archive built, tested and documented; owner chose B (2026-12-17) and the 24 season files plus index are committed in `archive-data/`. Next recommended:
 **Phase 7 (advanced player comparison)**, whose season-over-season part can use the archive's `leaders` for 21 seasons
 (top scorer only is cross-checked) but not team statistics.
