@@ -291,7 +291,7 @@ function Page({ route, myClub }) {
     case "player":
       return <PlayerPage playerId={route.playerId} />;
     case "compare":
-      return <ComparePage a={route.a} b={route.b} />;
+      return <ComparePage a={route.a} b={route.b} mode={route.mode} season={route.season} />;
     case "stats":
       return <StatsPage route={route} myClub={myClub} />;
     case "archive":
