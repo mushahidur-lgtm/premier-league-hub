@@ -1205,7 +1205,11 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
 - [x] Offline and saved-copy labels; a saved score never shows as LIVE; clear caches without clearing preferences
 - [x] Finish mobile notifications
 
-**Built 2026-12-16:** committed, not pushed or deployed. Real phones and a real GitLab Pages deploy not tested.
+**Deployed 2026-12-17:** `29c3752` and `9d43d61` pushed to GitLab and GitHub with the owner's approval; GitLab pipeline
+3210893004 succeeded; live `version.json` read `9d43d612` and `npm run smoke` passed. On the live site in Playwright's
+Chromium the worker registered at the site path and activated, and an offline reload opened the app (cache
+`plh-shell-9d43d612`). The Claude app's embedded browser refused to register it ("unknown error fetching the script"),
+which is a limit of that browser, not seen in Chromium. Real phones are still untested.
 
 - Evidence: `npm run check` passes (63 files / 1102 unit tests, was 60 / 1038); full `npx playwright test --workers=3`
   (399 tests): 293 passed, 107 skipped by design, 2 failed. One was this phase's own assertion (a regex that missed
