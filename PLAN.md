@@ -1391,6 +1391,14 @@ Phase 7 decisions and limits:
 - Not tested: real ESPN responses beyond a hand probe on 2026-12-17 (Saka 2025 and 2026, Rice 2019, Raya 2025 had the
   fields used; Raya's `shotsFaced` was 0, hence the rule), a real phone, assistive technology beyond axe.
 
+**Deployed 2026-12-17:** `16f8f7f`, `83fb021` and `2f7ff7a` pushed to GitLab and GitHub (owner pre-approved once tests
+passed). GitLab pipeline 3214509583 succeeded (`test` 100 s, `pages` 49 s, `smoke` 15 s); live `version.json` read
+`2f7ff7a9`; `npm run smoke` passed. On the live site, Saka v Rice (defending, 2026-27) showed ESPN's real figures with
+the position warning, the minutes note, per-90 rates and "–" for a percentage under 20 attempts; the season list had 25
+seasons. The browser console showed one "unknown error fetching the script" from the Browser pane, not traced to the app.
+
+**Phase 7 outcome:** done. Next recommended: **Phase 8 (fixture calendar)**.
+
 #### Phase 8: calendar (goal 8)
 
 - [ ] Month and agenda views on `lib/fixtures.js`; FDR and blank/double from FPL
