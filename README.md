@@ -253,8 +253,8 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
   `excerpt`, `author`, `outlet`, `clubs` (slugs), `players` (ESPN ids) and `also` (near-identical copies from other
   feeds). Last 14 days, at most 800 items.
 - `data/meta.json`: `generatedAt`, `durationMs`, `counts` (`feeds`, `feedsOk`, `rawItems`, `items`, `rostersOk`,
-  `players`, `itemsWithPlayers`), and per-source status lists `feeds[]` (`club`, `outlet`, `url`, `ok`, `status`,
-  `items`, `error`, `ms`) and `rosters[]` (`club`, `ok`, `players`, `error`), plus `league`, `stats` and `fpl` summaries (`asOf`, `missing`, `carriedOver`, and `stats.gaps`, the club seasons
+  `players`, `itemsWithPlayers`), and per-source status lists `feeds[]` (`club`, `outlet`, `ok`, `status`,
+  `items`, `ms`) and `rosters[]` (`club`, `ok`, `players`), plus `league`, `stats` and `fpl` summaries (`asOf`, `missing`, `carriedOver`, and `stats.gaps`, the club seasons
   ESPN gave no figures for), which the data status page shows.
 - `data/fpl.json` (read only by the FPL page): FPL's pickable players (price in tenths of £1m, ownership, points,
   points per match, form, minutes, starts, status, chance of playing, news, xG, xA, projected points, and the ESPN
@@ -304,7 +304,8 @@ in `archive-data/` or `public/data/archive/`, else the ones the live site serves
 Validated by `validateArchiveSeason` and `validateArchiveIndex` before anything is written.
 
 `meta.json` also carries `status` (`ok` or `degraded`) and `problems`. A failed feed or squad is recorded there
-(error codes only; IP addresses are removed) and the run still deploys. Below a floor (fewer than half the feeds, or
+as `ok: false` (the public file carries no feed addresses and no error text; those are only in the run log, and the
+validator rejects a `url` or `error` field) and the run still deploys. Below a floor (fewer than half the feeds, or
 fewer than 100 stories) the pipeline writes nothing and exits non-zero, so the `pages` job fails and GitLab keeps the
 site that is live. Both files are checked by `scripts/lib/validate-data.mjs` (structure, known clubs and outlets,
 no addresses or credential-like text) before they are written. Both are generated in CI and git-ignored.
@@ -434,5 +435,5 @@ The full decision log, including corrections to the original brief, is in [PLAN.
 
 ## Disclaimer
 
-Unofficial fan site, not affiliated with the Premier League or any club. Data from ESPN; news links to the original
-outlets. MIT licensed (see [LICENSE](LICENSE)).
+Unofficial fan site, not affiliated with the Premier League or any club. Data from ESPN; Fantasy prices, gameweek numbers and
+fixture difficulty from Fantasy Premier League; news links to the original outlets. MIT licensed (see [LICENSE](LICENSE)).

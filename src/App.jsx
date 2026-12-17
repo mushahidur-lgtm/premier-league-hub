@@ -398,8 +398,9 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">
           <p>
             Unofficial fan site, not affiliated with the Premier League or any club. Fixtures, table, squads and match
-            data from ESPN. News headlines link to the original outlets (BBC Sport, The Guardian, Sky Sports). Times are
-            shown in your timezone.
+            data from ESPN; Fantasy prices, gameweek numbers and fixture difficulty from Fantasy Premier League. News
+            headlines link to the original outlets (BBC Sport, The Guardian, Sky Sports). Times are shown in your
+            timezone.
           </p>
           <a
             href={toHash({ name: "status" })}
