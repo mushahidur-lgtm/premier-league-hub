@@ -1459,7 +1459,57 @@ check` (69 files, 1,217 unit tests), full Playwright suite 363 passed and 137 sk
 
 #### Phase 9: integration and release
 
-- [ ] Spec §5 Phase 9 list and §9 definition of done
+- [x] Spec §5 Phase 9 list and §9 definition of done (evidence below; real-device and real-calendar-app checks stay open)
+
+Phase 9 evidence and decisions (2026-12-17):
+
+- **meta.json hardening (the known open item).** The public `meta.json` no longer carries feed `url` or `error`, nor
+  roster `error`: the Status page and `npm run smoke` read only `ok`, `status`, `items`, counts and the summaries, so no
+  UI shape changed and `CACHE_VERSION` is unchanged. `validateMeta` now rejects a `url`/`error` field (so it cannot
+  creep back; smoke runs the same validator on the live file) and the pipeline's run log still prints errors. The e2e
+  fixture `tests/e2e/fixtures/meta.json` was rewritten without them; unit cases added.
+- **Integration.** New `tests/e2e/integration.spec.js`: the date view and the calendar agenda list the same fixtures for
+  a day (same title, match-centre id, kick-off and FPL gameweek label), and `who=followed` filters both identically and
+  narrows the list. Already covered by earlier phases: calendar month/agenda parity, search and news follow filters
+  (`myfootball.spec.js`), Match Day date/gameweek classification, FPL squad rules.
+- **Review findings.** Navigation: eight main-nav items plus the footer Data status link, no duplicate controls found;
+  terms agree ("Match centre", "Gameweek" for FPL numbers only, "followed"). Storage: only `plh-cache-vN` keys are ever
+  deleted by cache cleanup (`data.js`, `pwa.js`); preference keys (`plh-follows-v1`, `plh-notify-v1`, `plh-notified-v1`,
+  `plh-fpl-*-v1`, `plh-pinned-matches-v1`, `plh-theme`, `plh-alerts-on`) and service-worker caches (`plh-shell-*`,
+  `plh-assets-v1`) are separate namespaces and never touch `data/` or `version.json`. Attribution: the footer and README
+  disclaimer named only ESPN and the news outlets although Fantasy figures, gameweek numbers and fixture difficulty come
+  from Fantasy Premier League; both now say so.
+- **Gate.** `npm run check` exit 0 (lint, typecheck, unit tests, build, Prettier); `npm run audit:prod` found 0
+  vulnerabilities. Full Playwright suite with `--workers=3`: **364 passed, 137 skipped by design, 0 failed, 0 flaky**
+  (8.1 min), then the new integration spec 6 passed. The one flake seen in Phase 8 (the PWA "offline bar" test timing
+  out when three workers load the machine) did not recur; it was not root-caused beyond load, so treat it as open if it
+  returns. Responsive and axe coverage: `responsive.spec.js` (1440, 1280, 1024, 768, 390, 375 px, both themes) plus
+  per-route axe checks.
+- **Bundle.** Main chunk 105 KB gzip (budget ~150 KB); the largest lazy chunk is `FplPage` at 26 KB gzip.
+- **Screenshots.** Not retaken: nothing visual changed except one sentence of footer text, which no screenshot frames.
+  Every README screenshot comes from the recorded e2e fixtures, not live data.
+
+**Release summary (Version 4).** All eight goals are implemented to the extent the verified data allows: personalisation
+without an account (follows, My Football), date-based Match Day with a deduplicated live event stream and optional
+alerts, FPL planning (squad, planner, captain, chips, assistant, fixtures, insights) with FPL's own rules and numbers,
+Data Status, PWA with offline shell and cache controls, an archive from 2002-03, advanced player comparison with safe
+per-90 rules, and the fixture calendar with `.ics` export.
+
+Incomplete or unsupported, stated plainly:
+
+- Not checked on a real phone or tablet: install, offline, browser notifications, touch. Not checked with a screen
+  reader (axe only). The `.ics` file is checked against RFC 5545 by our own assertions, not imported into Apple, Google
+  or Outlook calendars.
+- No push notifications while the site is closed; alerts are in-page and browser notifications for pinned matches while
+  the page runs, and the page says so.
+- Archive: no team statistics and no player figures other than goals/assists leaders; seasons that failed the
+  cross-checks are listed as missing, not guessed. Past-season comparison works only for current-squad players ESPN has
+  figures for.
+- FPL: free transfers and chips are entered by the visitor (no account import; FPL sends no CORS headers). Gameweek
+  numbers exist only where FPL supplies them.
+- Playwright stays local only (CI minutes); the GitLab pipeline runs lint, unit tests, build and the smoke check.
+- Unofficial sources (ESPN, FPL) can change or be withdrawn without notice; the site keeps last-good copies and says
+  when data is old. The owner still carries the terms-of-use risk.
 
 ### Requests and CI minutes
 
