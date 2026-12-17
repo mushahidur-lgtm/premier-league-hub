@@ -19,6 +19,15 @@ const isIso = (v) => typeof v === "string" && !Number.isNaN(Date.parse(v));
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 /** @param {unknown} v */
 const isCount = (v) => Number.isInteger(v) && /** @type {number} */ (v) >= 0;
+/** @param {unknown} v */
+const isText = (v) => typeof v === "string";
+/** @param {unknown} v */
+const isIsoOrNull = (v) => v === null || isIso(v);
+/** @param {unknown} v @param {Set<string>} parts */
+const isPartList = (v, parts) => Array.isArray(v) && v.every((x) => parts.has(x));
+
+/** The health floor: below this many stories the run is not deployed, and a live site serving fewer is broken. */
+export const MIN_ITEMS = 100;
 
 /**
  * A failure message safe to publish: the error's message plus its cause's code (Node's fetch says only
@@ -93,6 +102,27 @@ export function validateMeta(meta) {
       if (!isObj(f) || typeof f.ok !== "boolean" || typeof f.url !== "string") p.push(`feeds[${i}] malformed`);
     });
   if (meta.rosters !== undefined && !Array.isArray(meta.rosters)) p.push("rosters is not an array");
+  // What the data status page reads. Older files have none of it, so each is checked only when present.
+  if (meta.status !== undefined && !["ok", "degraded"].includes(meta.status)) p.push("status is not ok or degraded");
+  if (meta.problems !== undefined && !(Array.isArray(meta.problems) && meta.problems.every(isText)))
+    p.push("problems is not a list of text");
+  for (const [name, parts] of /** @type {const} */ ([
+    ["league", PART_NAMES],
+    ["stats", STAT_PARTS],
+  ])) {
+    const b = meta[name];
+    if (b === undefined) continue;
+    const ok =
+      isObj(b) &&
+      isPartList(b.missing, parts) &&
+      isPartList(b.carriedOver, parts) &&
+      (b.asOf === null || (isObj(b.asOf) && Object.values(b.asOf).every(isIsoOrNull))) &&
+      (b.gaps === undefined || isCount(b.gaps));
+    if (!ok) p.push(`${name} summary malformed`);
+  }
+  const f = meta.fpl;
+  if (f !== undefined && !(isObj(f) && isIsoOrNull(f.asOf) && typeof f.carriedOver === "boolean" && isCount(f.players)))
+    p.push("fpl summary malformed");
   const text = JSON.stringify(meta);
   if (ADDRESS.test(text)) p.push("meta.json contains an IP address");
   if (SECRET.test(text)) p.push("meta.json contains something that looks like a credential");
@@ -108,7 +138,7 @@ export function validateMeta(meta) {
  * @param {{ minFeedShare?: number, minItems?: number }} [floor]
  * @returns {{ status: "ok" | "degraded" | "failed", problems: string[] }}
  */
-export function runHealth(c, { minFeedShare = 0.5, minItems = 100 } = {}) {
+export function runHealth(c, { minFeedShare = 0.5, minItems = MIN_ITEMS } = {}) {
   const problems = [];
   let failed = false;
   if (c.feedsOk < c.feeds * minFeedShare) {
@@ -140,7 +170,8 @@ export function validateLeague(league, { clubSlugs }) {
   if (!isIso(league.generatedAt)) p.push("generatedAt is not a date");
   if (!Array.isArray(league.missing) || league.missing.some((/** @type {any} */ m) => !PART_NAMES.has(m)))
     p.push("missing is not a list of parts");
-  if (!Array.isArray(league.carriedOver)) p.push("carriedOver is not a list");
+  if (!isPartList(league.carriedOver, PART_NAMES)) p.push("carriedOver is not a list of parts");
+  if (league.season != null && !isText(league.season)) p.push("season is not text");
   if (!isObj(league.asOf)) p.push("asOf missing");
   const missing = new Set(Array.isArray(league.missing) ? league.missing : []);
   const club = (/** @type {any} */ s) => clubSlugs.has(s);
@@ -220,7 +251,7 @@ export function validateStats(stats, { clubSlugs }) {
   if (!isIso(stats.generatedAt)) p.push("generatedAt is not a date");
   if (!Array.isArray(stats.missing) || stats.missing.some((/** @type {any} */ m) => !STAT_PARTS.has(m)))
     p.push("missing is not a list of parts");
-  if (!Array.isArray(stats.carriedOver)) p.push("carriedOver is not a list");
+  if (!isPartList(stats.carriedOver, STAT_PARTS)) p.push("carriedOver is not a list of parts");
   if (!isObj(stats.asOf)) p.push("asOf missing");
   const missing = new Set(Array.isArray(stats.missing) ? stats.missing : []);
   if (!Array.isArray(stats.seasons)) return [...p, "seasons is not a list"];
@@ -285,6 +316,9 @@ export function validateFpl(fpl, { clubSlugs }) {
     p.push("rules malformed");
   // Fields added in version 4: a file written before them (carried over from the live site) has none.
   if (isObj(r) && !intOrNull(r.extraFreeTransfers ?? null) && !p.includes("rules malformed")) p.push("rules malformed");
+  const squadOf = isObj(r) ? r.perPosition : null;
+  if (squadOf != null && !(isObj(squadOf) && Object.values(squadOf).every(isCount)) && !p.includes("rules malformed"))
+    p.push("rules malformed");
   if (fpl.season != null && !(typeof fpl.season === "string" && /^\d{4}-\d{2}$/.test(fpl.season)))
     p.push("season malformed");
   const chip = (/** @type {any} */ c) =>

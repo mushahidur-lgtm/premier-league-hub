@@ -2,7 +2,7 @@
 import { isDayKey } from "./fixtures.js";
 
 /**
- * @typedef {{ name: "home", mode?: "mine" | "league" } | { name: "table" } |{ name: "clubs" } | { name: "matches", gw: number | null }
+ * @typedef {{ name: "home", mode?: "mine" | "league" } | { name: "table" } |{ name: "clubs" } | { name: "status" } | { name: "matches", gw: number | null }
  *   | ({ name: "matches", gw: null } & DateRoute)
  *   | { name: "club", slug: string } | { name: "match", eventId: string }
  *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
@@ -69,6 +69,7 @@ export function parseHash(hash) {
   }
   if (parts.length === 1 && parts[0] === "table") return { name: "table" };
   if (parts.length === 1 && parts[0] === "clubs") return { name: "clubs" };
+  if (parts.length === 1 && parts[0] === "status") return { name: "status" };
   if (parts.length === 1 && parts[0] === "matches") {
     // FPL gameweek numbers run 1–38 (a few more in unusual seasons); the page checks it against FPL's list.
     const q = new URLSearchParams(queryPart);
@@ -205,6 +206,8 @@ export function toHash(route) {
       return "#/table";
     case "clubs":
       return "#/clubs";
+    case "status":
+      return "#/status";
     case "matches":
       if ("view" in route) {
         const q = new URLSearchParams({ view: "date" });

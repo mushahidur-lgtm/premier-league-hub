@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CLUBS } from "../../src/config/clubs.js";
-import { describeError, redact, runHealth, validateMeta, validateNews } from "../../scripts/lib/validate-data.mjs";
+import {
+  describeError,
+  redact,
+  runHealth,
+  validateFpl,
+  validateLeague,
+  validateMeta,
+  validateNews,
+  validateStats,
+} from "../../scripts/lib/validate-data.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "e2e", "fixtures", name), "utf8"));
 const ctx = { clubSlugs: new Set(CLUBS.map((c) => c.slug)) };
@@ -110,5 +119,38 @@ describe("runHealth", () => {
       status: "failed",
       problems: ["only 99 stories (need at least 100)"],
     });
+  });
+});
+
+describe("version 4 status fields", () => {
+  const meta = (over = {}) => ({ ...fixture("meta.json"), ...over });
+  it("accepts the recorded report, and an older one without the new fields", () => {
+    expect(validateMeta(meta())).toEqual([]);
+    const { generatedAt, durationMs, counts, feeds } = meta();
+    const old = { generatedAt, durationMs, counts, feeds };
+    expect(validateMeta(old)).toEqual([]);
+  });
+  it.each([
+    [{ status: "fine" }, /status is not/],
+    [{ problems: [{}] }, /problems is not/],
+    [{ league: { missing: ["x"], carriedOver: [], asOf: null } }, /league summary/],
+    [{ stats: { missing: [], carriedOver: [], asOf: { current: "soon" } } }, /stats summary/],
+    [{ fpl: { asOf: null, carriedOver: "no", players: 0 } }, /fpl summary/],
+  ])("rejects %j", (over, problem) => {
+    expect(validateMeta(meta(over)).join()).toMatch(problem);
+  });
+
+  it("checks league, stats and FPL additions", () => {
+    const league = fixture("league.json");
+    expect(validateLeague(league, ctx)).toEqual([]);
+    expect(validateLeague({ ...league, season: 2026 }, ctx)).toContain("season is not text");
+    expect(validateLeague({ ...league, carriedOver: ["odds"] }, ctx)).toContain("carriedOver is not a list of parts");
+    const stats = fixture("stats.json");
+    expect(validateStats({ ...stats, carriedOver: ["odds"] }, ctx)).toContain("carriedOver is not a list of parts");
+    const fpl = fixture("fpl.json");
+    expect(validateFpl(fpl, ctx)).toEqual([]);
+    expect(validateFpl({ ...fpl, rules: { ...fpl.rules, perPosition: { GKP: "2" } } }, ctx)).toContain(
+      "rules malformed",
+    );
   });
 });

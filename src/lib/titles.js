@@ -17,6 +17,8 @@ export function titleFor(route, ctx = {}) {
       return `Premier League table · ${SITE_NAME}`;
     case "clubs":
       return `Clubs · ${SITE_NAME}`;
+    case "status":
+      return `Data status · ${SITE_NAME}`;
     case "matches":
       if ("view" in route) {
         const day = route.weekend ? "this weekend" : (route.date ?? "today");

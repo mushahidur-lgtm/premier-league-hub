@@ -81,3 +81,12 @@ describe("Fantasy planning views", () => {
     }
   });
 });
+
+describe("data status route", () => {
+  it("parses, round-trips and titles #/status", () => {
+    expect(parseHash("#/status")).toEqual({ name: "status" });
+    expect(toHash({ name: "status" })).toBe("#/status");
+    expect(titleFor(parseHash("#/status"))).toMatch(/^Data status · /);
+    expect(parseHash("#/status/feeds").name).toBe("not-found");
+  });
+});

@@ -224,3 +224,13 @@ test("fantasy planning", async ({ page }, info) => {
     await page.screenshot({ path: `${OUT}/fpl-${view}${phone}.png` });
   }
 });
+
+test("data status", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
+  await page.goto("./#/status");
+  await page.getByText("All of the pipeline’s data is up to date.").waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/data-status.png`, fullPage: true });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({ path: `${OUT}/data-status-mobile.png` });
+});

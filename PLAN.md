@@ -1082,7 +1082,10 @@ succeeded; live `version.json` read `b19f2874`, `npm run smoke` passed and My Fo
 - [x] Opt-in alerts (in-page; browser where the constructor works), deduped across tabs and reloads
 - [x] Today's matches keep one shared one-minute poll; summaries only for pinned live matches with the list open
 
-**Built 2026-12-15; committed and pushed 2026-12-16 with the owner's approval.**
+**Deployed 2026-12-16:** `1e28583`, pushed to GitLab and GitHub with the owner's approval; GitLab pipeline 3210182167
+succeeded; live `version.json` read `1e28583e`, `npm run smoke` passed and the date view loaded from the live site.
+Full Playwright on that commit: 243 passed, 86 skipped by design, 1 failed (a 30 s timeout in test setup; passed
+when re-run alone).
 
 - Evidence: `npm run check` passes (54 files / 941 unit tests, main chunk 98.18 KB gzip, was 96.26); full `npx playwright test --workers=3` 242 passed, 84
   skipped by design, 1 failed (a 30 s timeout inside axe on the mobile My Football test; it passed when re-run). That
@@ -1116,7 +1119,9 @@ succeeded; live `version.json` read `b19f2874`, `npm run smoke` passed and My Fo
 - [x] Captain view (components shown, no score); chip planner from `chips` (add to `fpl.json`, validated)
 - [x] Snapshots, compare, JSON export/import with size and field checks
 
-**Built 2026-12-16; committed with the owner’s approval, not yet pushed or deployed.**
+**Deployed 2026-12-16:** `da9e8a8`, pushed to GitLab and GitHub with the owner's approval; GitLab pipeline 3210416513
+succeeded; live `version.json` read `da9e8a8d`, `npm run smoke` passed and the live `fpl.json` carries `season`, `chips`
+and the saved-transfer rule.
 
 - Evidence: `npm run check` passes (58 files / 1009 unit tests, was 941; main chunk 98.50 KB gzip, was 98.18; Fantasy
   chunk 26.3 KB). Full `npx playwright test --workers=3` on the finished code: 263 passed, 91 skipped by design, 0
@@ -1144,9 +1149,46 @@ succeeded; live `version.json` read `b19f2874`, `npm run smoke` passed and My Fo
 
 #### Phase 4: monitoring (goal 4)
 
-- [ ] `#/status` from `meta.json` and each file's `asOf`/`carriedOver`/`missing`; no error strings or URLs
-- [ ] Schema checks for new fields; degraded versus broken in `smoke.mjs`
-- [ ] Scheduled-run check, **ask first** (cost below)
+- [x] `#/status` from `meta.json` and each file's `asOf`/`carriedOver`/`missing`; no error strings or URLs
+- [x] Schema checks for new fields; degraded versus broken in `smoke.mjs`
+- [ ] Scheduled-run check, **ask first**: designed below, `.gitlab-ci.yml` not changed
+
+**Built 2026-12-16:** committed, not pushed or deployed.
+
+- Evidence: `npm run check` passes (60 files / 1038 unit tests, was 58 / 1009); full `npx playwright test --workers=3` 278 passed, 94 skipped by design, 0 failed; `#/status` is in the 375 to 1440 px sweep with axe (light at 1440, dark at 375). `node scripts/fetch-data.mjs` passed the new checks on live data (57/57 feeds, `gaps` 0), and `npm run smoke` passed against the live site.
+- Decisions: the page reads `meta.json` only, which the same run fills with every file's `asOf`, `missing` and
+  `carriedOver`, so no other file is downloaded (`smoke.mjs` is what checks the files themselves are served and
+  valid). The parser keeps numbers, dates, flags and known part names; no text from the file can reach the page. The
+  report is never saved in the browser. A part older than 10 hours is "delayed" even if also carried over. ESPN data
+  fetched by the browser is listed without a status. An older report without a summary reads "Not reported".
+- Added: `stats.gaps` in `meta.json`; checks for `meta.json`'s status, problems and summaries (only when present),
+  `fpl.rules.perPosition`, `league.season` and the names in `carriedOver`; `plhDiagnostics.reset()`.
+- Smoke: broken = wrong build, a written file not served, a failed schema check, under 100 stories, or data 24 hours
+  old; degraded = carried over, missing parts, degraded run, data over 10 hours old, a file never written because its
+  source failed (this was "broken" before), or data older than the pipeline. In a pipeline it now waits for data newer
+  than the pipeline (`CI_PIPELINE_CREATED_AT`), not only for the build id, which a scheduled run does not change.
+- Requests: one same-origin `meta.json` per status page visit. CI: no change; main chunk 100.12 KB gzip (was 98.50).
+- Not checked: a real phone or screen reader; the smoke job inside a GitLab pipeline with these changes; a real
+  degraded run (tested with altered data).
+- Left as before: `meta.json` itself is public and holds feed addresses and redacted error codes (the page does not
+  show them).
+
+**Scheduled-run check, for the owner to decide.** The change is to delete two lines from the `smoke` job's `rules` in
+`.gitlab-ci.yml` (no change to the schedule itself):
+
+```diff
+   rules:
+-    - if: $CI_PIPELINE_SOURCE == "schedule"
+-      when: never
+     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+```
+
+Cost at 6 runs a day (183 a month), from the measured 18 s job: about **55 minutes a month**, so about 225 of the 300
+budget (170 today, 1 to 15 December rate). Counted the README's way (every job a full minute) it is 183 minutes, which
+with 183 for the scheduled `pages` runs and about 90 for 30 pushes is over the 400 free. A run that has to wait for
+Pages can take up to 3 minutes. A cheaper alternative is one check a day from a second schedule (about 9 minutes a
+month measured, 30 rounded), which needs a new schedule and a variable in the rules. Until then a stopped or broken
+refresh shows on `#/status` as "Delayed", and the next push's smoke job checks the files.
 
 #### Phase 5: PWA (goal 5)
 

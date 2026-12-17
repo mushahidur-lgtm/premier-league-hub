@@ -43,7 +43,7 @@ Before every commit: `npm run check`.
 
 ## Conventions
 
-- Hash routing (`#/?home=mine|league`, `#/matches?gw=`, `#/matches?view=date&date=&span=&show=&who=&club=`, `#/table`, `#/clubs`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/fpl?view=players|squad|planner|captain|chips|assistant|fixtures|insights|compare&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=&type=`),
+- Hash routing (`#/?home=mine|league`, `#/matches?gw=`, `#/matches?view=date&date=&span=&show=&who=&club=`, `#/table`, `#/clubs`, `#/status`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/fpl?view=players|squad|planner|captain|chips|assistant|fixtures|insights|compare&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=&type=`),
   parsed in `src/lib/route.js`.
 - Vite `base` comes from `BASE` in `src/config/site.js` (change it if the project is renamed).
 - Everything club-specific lives in `src/config/clubs.js` (ESPN id, slug, short name, colours, feeds). Nothing else in

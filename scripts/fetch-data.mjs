@@ -168,6 +168,7 @@ async function main() {
           missing: stats.file.missing,
           carriedOver: stats.file.carriedOver,
           asOf: stats.file.asOf,
+          gaps: clubGaps(stats.file),
           problems: stats.problems,
         }
       : { missing: ["current", "previous", "players"], carriedOver: [], asOf: null, problems: stats.problems },
@@ -239,6 +240,14 @@ async function main() {
   for (const r of results.filter((x) => !x.ok))
     console.log(`  failed: ${r.feed.outlet} ${r.feed.club ?? "league"} (${r.error})`);
 }
+
+/** Club seasons ESPN didn't give figures for ("absent", not in the league that season, isn't one). */
+const clubGaps = (/** @type {any} */ file) =>
+  file.seasons.reduce(
+    (/** @type {number} */ n, /** @type {any} */ s) =>
+      n + Object.values(s.teams ?? {}).filter((/** @type {any} */ t) => t.status === "unavailable").length,
+    0,
+  );
 
 /** @param {string} url */
 async function fetchJson(url) {

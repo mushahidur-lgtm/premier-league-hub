@@ -26,6 +26,7 @@ const ComparePage = lazyRetry(() => import("./components/ComparePage.jsx"));
 const StatsPage = lazyRetry(() => import("./components/StatsPage.jsx"));
 const FplPage = lazyRetry(() => import("./components/FplPage.jsx"));
 const MatchdayPage = lazyRetry(() => import("./components/MatchdayPage.jsx"));
+const StatusPage = lazyRetry(() => import("./components/StatusPage.jsx"));
 const TablePage = lazyRetry(() => import("./components/LeaguePages.jsx").then((m) => ({ default: m.TablePage })));
 const ClubsPage = lazyRetry(() => import("./components/LeaguePages.jsx").then((m) => ({ default: m.ClubsPage })));
 
@@ -260,6 +261,8 @@ function Page({ route, myClub }) {
       return <StatsPage route={route} myClub={myClub} />;
     case "fpl":
       return <FplPage route={route} />;
+    case "status":
+      return <StatusPage />;
     case "search":
       return <SearchPage query={route.query} type={route.type} />;
     default:
@@ -356,6 +359,13 @@ export default function App() {
             data from ESPN. News headlines link to the original outlets (BBC Sport, The Guardian, Sky Sports). Times are
             shown in your timezone.
           </p>
+          <a
+            href={toHash({ name: "status" })}
+            aria-current={route.name === "status" ? "page" : undefined}
+            className="mt-2 inline-flex min-h-11 items-center font-semibold text-accent underline"
+          >
+            Data status
+          </a>
         </div>
       </footer>
     </div>

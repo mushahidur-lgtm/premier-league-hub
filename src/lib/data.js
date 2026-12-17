@@ -25,7 +25,8 @@ import { parseLeague } from "./league.js";
 import { parseAthlete, parseGamelog } from "./player.js";
 import { parseAthleteSeason, parseStats } from "./stats.js";
 import { parseFpl } from "./fpl.js";
-import { persistentStats } from "./diagnostics.js";
+import { parseStatus } from "./status.js";
+import { persistentStats, resetDiagnostics } from "./diagnostics.js";
 import { isObj } from "./validate.js";
 import { OUTLETS } from "./sources.js";
 import { bumpRefreshEpoch, useRefreshEpoch } from "./refresh.js";
@@ -86,6 +87,7 @@ export const SOURCES = {
     name: "Fantasy Premier League and ESPN",
     detail: "gameweeks, form and leaders, collected by this site's data pipeline",
   },
+  status: { name: "This site’s data pipeline", detail: "report of its last run" },
   news: {
     name: Object.values(OUTLETS)
       .map((o) => o.name)
@@ -99,7 +101,13 @@ export const SOURCES = {
  * news: the pipeline runs every 4 hours, so a news.json older than ~2 missed runs means it has stopped.
  * @type {Record<string, number>}
  */
-export const STALE_AFTER_MS = { news: 10 * 3600e3, league: 10 * 3600e3, stats: 10 * 3600e3, fpl: 10 * 3600e3 };
+export const STALE_AFTER_MS = {
+  news: 10 * 3600e3,
+  league: 10 * 3600e3,
+  stats: 10 * 3600e3,
+  fpl: 10 * 3600e3,
+  status: 10 * 3600e3,
+};
 
 /**
  * When the data itself was produced: the pipeline's `generatedAt` for news, otherwise the fetch time.
@@ -111,7 +119,7 @@ export const STALE_AFTER_MS = { news: 10 * 3600e3, league: 10 * 3600e3, stats: 1
 export function asOfOf(key, data, savedAt) {
   const kind = kindOf(key);
   if (
-    (kind === "news" || kind === "league" || kind === "stats" || kind === "fpl") &&
+    (kind === "news" || kind === "league" || kind === "stats" || kind === "fpl" || kind === "status") &&
     data?.generatedAt instanceof Date &&
     !Number.isNaN(data.generatedAt.getTime())
   ) {
@@ -201,6 +209,8 @@ export const LOADERS = {
     const data = parseFpl(await fetchJSON(dataUrl("fpl.json")));
     return { data, warnings: data.carriedOver ? ["Not refreshed at the last update"] : [] };
   },
+  /** The pipeline's run report, for the data status page. @returns {Promise<LoadResult>} */
+  status: async () => ({ data: parseStatus(await fetchJSON(dataUrl("meta.json"))) }),
   /** Gameweeks, fixtures, form and leaders from the data pipeline. @returns {Promise<LoadResult>} */
   league: async () => {
     const data = parseLeague(await fetchJSON(dataUrl("league.json")));
@@ -252,6 +262,7 @@ export function loaderFor(key) {
     case "league":
     case "stats":
     case "fpl":
+    case "status":
       return id ? null : LOADERS[kind];
     case "athleteSeason":
       return id && extra && DIGITS.test(id) && DIGITS.test(extra) ? () => LOADERS.athleteSeason(id, extra) : null;
@@ -551,15 +562,22 @@ export function writeCache(key, data, savedAt = new Date(), { partial = false } 
   }
 }
 
-/** Cache and provider counters for debugging; also available in the console as `plhDiagnostics()`. */
+/**
+ * Cache and provider counters for debugging; also available in the console as `plhDiagnostics()`, and cleared
+ * only when asked, with `plhDiagnostics.reset()`.
+ */
 export const getDiagnostics = () => getNetDiagnostics();
-if (typeof window !== "undefined") /** @type {any} */ (window).plhDiagnostics = getDiagnostics;
+if (typeof window !== "undefined")
+  /** @type {any} */ (window).plhDiagnostics = Object.assign(() => getDiagnostics(), { reset: resetDiagnostics });
 
 /* ────────────────────────────── Shared loading ────────────────────────────── */
 
 /** Kinds whose real answer is never empty. */
-/** Kinds never written to localStorage: a month of matches would crowd out everything else. */
-const NEVER_SAVED = new Set(["months"]);
+/**
+ * Kinds never written to localStorage: a month of matches would crowd out everything else, and the data status
+ * page must show what the site serves now, not a saved answer.
+ */
+const NEVER_SAVED = new Set(["months", "status"]);
 
 const NEVER_EMPTY = new Set(["standings", "roster", "news", "league"]);
 

@@ -32,6 +32,7 @@ const ROUTES = [
   "#/search?q=ar",
   "#/search?q=ar&type=fixtures",
   "#/?home=mine",
+  "#/status",
 ];
 
 // One project is enough: each test sets its own width.

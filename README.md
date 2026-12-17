@@ -42,6 +42,8 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | ![Team statistics](docs/screenshots/stats-teams.png)            | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
 | **Transfers and contracts**                                     | **Position by gameweek on a phone**                                           |
 | ![Transfers and contracts](docs/screenshots/transfers.png)      | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
+| **Data status**                                                 | **Data status at 375 px**                                                     |
+| ![Data status](docs/screenshots/data-status.png)                | ![Data status at 375 px](docs/screenshots/data-status-mobile.png)             |
 
 ## What's on it
 
@@ -151,6 +153,14 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   can be served an older page just after a deploy. Each build writes `version.json`; the site checks it uncached
   and offers a Reload when a newer build is live.
 
+**Data status** (`#/status`, linked from the footer): for each set of data the site collects (news; gameweeks, form and
+leaders; Fantasy players; season statistics), its source, when each part was last updated, whether it is healthy,
+delayed (over 10 hours old), degraded (carried over, or some feeds, squads or clubs failed) or unavailable, a few
+counts, and which pages use it. It reads one file, `meta.json`, and takes only numbers, dates and flags from it, so no
+feed address or error message reaches the page. ESPN data the browser fetches itself is listed without a status.
+For developers, `plhDiagnostics()` in the console shows request, cache and failure counters, and
+`plhDiagnostics.reset()` clears the provider and saved-copy counters.
+
 ## Commands
 
 | Command                       | What it does                                                             |
@@ -194,7 +204,8 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
   feeds). Last 14 days, at most 800 items.
 - `data/meta.json`: `generatedAt`, `durationMs`, `counts` (`feeds`, `feedsOk`, `rawItems`, `items`, `rostersOk`,
   `players`, `itemsWithPlayers`), and per-source status lists `feeds[]` (`club`, `outlet`, `url`, `ok`, `status`,
-  `items`, `error`, `ms`) and `rosters[]` (`club`, `ok`, `players`, `error`), plus a `league` summary.
+  `items`, `error`, `ms`) and `rosters[]` (`club`, `ok`, `players`, `error`), plus `league`, `stats` and `fpl` summaries (`asOf`, `missing`, `carriedOver`, and `stats.gaps`, the club seasons
+  ESPN gave no figures for), which the data status page shows.
 - `data/fpl.json` (read only by the FPL page): FPL's pickable players (price in tenths of £1m, ownership, points,
   points per match, form, minutes, starts, status, chance of playing, news, xG, xA, projected points, and the ESPN
   id and name where the player is matched: a profile link, and the injury cross-check against headlines, goals and
@@ -227,6 +238,11 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
 fewer than 100 stories) the pipeline writes nothing and exits non-zero, so the `pages` job fails and GitLab keeps the
 site that is live. Both files are checked by `scripts/lib/validate-data.mjs` (structure, known clubs and outlets,
 no addresses or credential-like text) before they are written. Both are generated in CI and git-ignored.
+
+`npm run smoke` checks the deployed files with the same validators. **Broken** (exit 1): the wrong build, a file that
+should be there and isn't, a failed schema check, fewer than 100 stories, or data not refreshed for 24 hours.
+**Degraded** (exit 2, a CI warning): carried-over or missing parts, a degraded pipeline run, data over 10 hours old, or
+a file the run never wrote because its source failed. It runs after pushes, not after scheduled refreshes.
 
 ## Compression
 
