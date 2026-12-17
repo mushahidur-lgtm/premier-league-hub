@@ -22,6 +22,8 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | ![Matchday](docs/screenshots/matchday.png)                                | ![Match centre](docs/screenshots/match.png)                                   |
 | **Matches by date**                                                       | **Matches by date on a phone**                                                |
 | ![Matches by date](docs/screenshots/matches-date.png)                     | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
+| **Fixture calendar**                                                      | **Fixture calendar on a phone**                                               |
+| ![Fixture calendar](docs/screenshots/calendar.png)                        | ![Fixture calendar at 375 px](docs/screenshots/calendar-mobile.png)           |
 | **Line-ups on the pitch**                                                 | **Club page**                                                                 |
 | ![Line-ups on the pitch](docs/screenshots/lineups.png)                    | ![Club page](docs/screenshots/club.png)                                       |
 | **Fantasy squad planner**                                                 | **Fixture difficulty**                                                        |
@@ -114,6 +116,21 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   (goalkeepers get saves and shots faced); charts of goals, assists, shots and shots on target over the last ten
   league appearances; the match log, with goal involvements marked; and a Fantasy panel where the player is matched to
   FPL with confidence. ESPN's match log has no minutes, so per-match minutes show "–" and aren't charted.
+- **Fixture calendar** (`#/calendar?view=month|agenda&month=&date=&span=today|week|weekend|month|range&from=&to=&club=&side=&who=&show=&gw=&weeks=&gws=`):
+  a Monday-first month grid (a match count per day, a selected-day list below) or an agenda (today, next seven days,
+  the weekend, the month, or a custom range of up to six weeks), always the same fixtures for the same days and filters.
+  Filters: one club (home or away), followed clubs, pinned matches, status (live, upcoming, completed, postponed,
+  awaiting status), one FPL gameweek, and double gameweeks or gameweeks with a blank. Every match shows Fantasy Premier
+  League's difficulty for both sides as numbers (never colour alone), its gameweek, and a double-gameweek note; a chosen
+  club also gets its next 1, 3 or 5 gameweeks with blanks and doubles. Days follow your timezone, daylight saving
+  included. A fixture ESPN still lists as postponed at its old date, while FPL has a new kick-off, is shown once, at FPL's
+  date, and marked as moved. Fixtures with no date are listed apart. **Calendar file (.ics)**: the fixtures shown, or the
+  rest of the season for the chosen or followed clubs, made in the browser: exact UTC times, an estimated two-hour end
+  (the real length is not published, and the file says so), a stable ID per fixture
+  (`plh-<season>-<home>-<away>@host`, kept when a fixture moves), venue and match-centre link when ESPN gives them.
+  Postponed, cancelled and undated fixtures are left out and counted. A calendar app does not update an imported file:
+  download it again after a change. Google and Outlook "add" links are deliberately not offered (the file is the
+  baseline). No live polling: statuses come from ESPN's monthly list and the Matches page has live scores.
 - **Compare players** (`#/compare?a=<id>&b=<id>&mode=&season=`): any two current players (same position suggested
   first), with bars from a common baseline. The default summary shows this season's totals and per-90 figures,
   availability, the last five matches and FPL value. `mode=attack|passing|defending|keeping` and `season=<year>`

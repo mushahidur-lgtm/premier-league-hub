@@ -143,6 +143,17 @@ test("matches by date", async ({ page }, info) => {
   await page.screenshot({ path: `${OUT}/matches-date${info.project.name === "mobile" ? "-mobile" : ""}.png` });
 });
 
+test("fixture calendar", async ({ page }, info) => {
+  test.skip(info.project.name === "tablet");
+  await page.goto("./#/calendar?month=2026-11&date=2026-11-21&club=arsenal&gws=3");
+  await page.getByRole("article").first().waitFor();
+  await settle(page);
+  await page.screenshot({
+    path: `${OUT}/calendar${info.project.name === "mobile" ? "-mobile" : ""}.png`,
+    fullPage: true,
+  });
+});
+
 test("mobile home", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile");
   await page.goto("./");

@@ -224,6 +224,12 @@ function ModeSwitch({ date }) {
           </a>
         );
       })}
+      <a
+        href="#/calendar"
+        className="inline-flex min-h-11 items-center border-b-3 border-transparent px-3 font-semibold text-muted hover:text-ink"
+      >
+        Calendar
+      </a>
     </nav>
   );
 }

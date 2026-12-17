@@ -1401,8 +1401,51 @@ seasons. The browser console showed one "unknown error fetching the script" from
 
 #### Phase 8: calendar (goal 8)
 
-- [ ] Month and agenda views on `lib/fixtures.js`; FDR and blank/double from FPL
-- [ ] `.ics`: UID `plh-<season>-<home>-<away>@mushahidur.gitlab.io` (stable through reschedules and providers); estimated length labelled
+- [x] Month and agenda views on `lib/fixtures.js`; FDR and blank/double from FPL
+- [x] `.ics`: UID `plh-<season>-<home>-<away>@mushahidur.gitlab.io` (stable through reschedules and providers); estimated length labelled
+
+Phase 8 evidence and decisions (2026-12-17):
+
+- Route `#/calendar?view=month|agenda&month=&date=&span=today|week|weekend|month|range&from=&to=&club=&side=&who=&show=&gw=&weeks=&gws=`
+  (parsed in `route.js`, lazy `CalendarPage.jsx`, a "Calendar" main-nav item and a link from the Matches page). Logic in
+  `src/lib/calendar.js` (month grid, agenda days, the one filter both views use, FPL difficulty join, blank/double shape,
+  reschedule handling) and `src/lib/ics.js`; both `// @ts-check`, both unit-tested.
+- Month and agenda draw from one `calendarMatches` + `filterCalendar`, so they show the same fixtures by construction (also
+  asserted in an e2e test). The month view fetches only the month's own days (one ESPN month request in London; at most
+  two elsewhere); a custom agenda range is capped at 42 days. No polling: the calendar is for planning, live scores stay
+  on Matches, and the page says statuses can lag.
+- FDR comes from `fpl.json` club fixture lists (FPL's own numbers, both sides shown as numbers, colour repeats them);
+  blank and double come from `blankAndDouble` over FPL's fixture list; next 1/3/5 gameweeks reuse `fixtureRun`. Nothing is
+  calculated or guessed; with `fpl.json` missing the page shows no difficulty and says so.
+- Rescheduled fixtures. Case (a): ESPN lists the fixture at a new date and FPL still has the old one: shown once, at ESPN's
+  date (the existing join). Case (b): ESPN still lists it as postponed at the old date while FPL has a kick-off more than
+  12 hours different: shown once, at FPL's date, labelled "moved" and sourced to FPL, and not at the old date (done in a
+  calendar-layer post-pass, so the date view's behaviour is unchanged). A postponed fixture FPL has no date for stays at
+  its old date as postponed; FPL fixtures with no kick-off are listed under "Awaiting a date", never on a day or in a file.
+- Blank filter: "Gameweeks with a blank" shows every match of the gameweeks in which the chosen club (any club, if none) has
+  none; the club filter is not applied to it (a blank has no match to filter). "Double gameweeks" keeps fixtures of
+  clubs that play twice in that gameweek.
+- `.ics`: UTC times (`…Z`, so no VTIMEZONE block is needed and daylight saving cannot shift them), end = kick-off + 2 h,
+  labelled as an estimate in the file and on the page; text escaped (`\\`, `;`, `,`, line breaks), lines folded at 75
+  octets without splitting a UTF-8 character, CRLF endings, one UID per fixture (a duplicate in the input is emitted
+  once and counted), DTSTAMP from the clock at download (passed in, so output is repeatable). Postponed, cancelled,
+  abandoned and undated fixtures are left out and the page says how many. Two downloads: the fixtures shown, and the rest
+  of the season for the chosen or followed clubs (from FPL's list, so no venue or match-centre link; UIDs are the same as
+  in the first, so mixing them does not duplicate). The UI states that an imported file does not update itself and that
+  ID-matching is not verified in every calendar app.
+- Google Calendar and Outlook "add event" links are deliberately **not** offered: the spec allows leaving them out unless
+  the URL format is robust, and one link per event cannot add a season; the `.ics` is the baseline.
+- Tests: `tests/unit/calendar.test.js` (grid: leap February, 4- and 6-row months, December to January; agenda spans and the
+  cap; days at the year end and DST changes in London and Auckland; both reschedule cases; every filter; blank/double;
+  difficulty join; route round trip) and `tests/unit/ics.test.js` (escaping, folding with multi-byte text, UID stability and
+  duplicate, left-out counts, DST instants, year-end season); `tests/e2e/calendar.spec.js` (3 viewports; month/agenda parity,
+  filters through reload and Back, range, download parsed for CRLF, unique UIDs, 75 octets and the estimate label,
+  Auckland, keyboard, axe and overflow at 375, 390, 768, 1024, 1280 and 1440 px in both themes). Screenshots
+  `docs/screenshots/calendar.png` and `calendar-mobile.png`.
+- Not tested: the `.ics` in real calendar apps (Apple, Google, Outlook: only checked against RFC 5545's rules by our own
+  assertions), a real phone, assistive technology beyond axe, reduced motion and offline for this route.
+- Requests: `league` and `fpl` (shared with other pages), one or two ESPN month requests per view. No pipeline or CI
+  change; `CACHE_VERSION` unchanged (no parser output changed).
 
 #### Phase 9: integration and release
 
