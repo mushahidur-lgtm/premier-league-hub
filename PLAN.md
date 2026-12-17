@@ -1161,6 +1161,9 @@ and the saved-transfer rule.
   valid). The parser keeps numbers, dates, flags and known part names; no text from the file can reach the page. The
   report is never saved in the browser. A part older than 10 hours is "delayed" even if also carried over. ESPN data
   fetched by the browser is listed without a status. An older report without a summary reads "Not reported".
+- The recorded e2e `meta.json` (19 November) gained `status`, `problems`, `rosters` and the three summaries: rosters and
+  player counts are from the pipeline run of 16 December, summary dates are set to the recording's run. The status
+  screenshots show these.
 - Added: `stats.gaps` in `meta.json`; checks for `meta.json`'s status, problems and summaries (only when present),
   `fpl.rules.perPosition`, `league.season` and the names in `carriedOver`; `plhDiagnostics.reset()`.
 - Smoke: broken = wrong build, a written file not served, a failed schema check, under 100 stories, or data 24 hours
