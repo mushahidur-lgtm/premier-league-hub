@@ -1274,8 +1274,8 @@ which is a limit of that browser, not seen in Chromium. Real phones are still un
 - [x] One compact file per season, built once and carried over; club names and ids come from ESPN's data, not
       `clubs.js` (the `no-club-names` test)
 - [x] Archive UI (`#/archive`), validators, smoke, status entry, unit/component/e2e tests with axe, README, screenshots
-- [ ] **Decide with the owner:** completed seasons carried over from the live site, or committed to the repo (options
-      and numbers under "Owner decision" below; the carry-over mechanism is built, no season file is committed)
+- [x] **Decided 2026-12-17: option B, committed to `archive-data/`.** (was: completed seasons carried over from the live site, or committed to the repo (options
+      and numbers under "Owner decision" below; the carry-over mechanism is built, season files now committed) )
 
 **Coverage audit (2026-12-16, before building).** Every number below was measured by a script that fetched all 24
 completed seasons (2002-03 to 2025-26): 24 standings, 288 scoreboard months, 480 club statistics, 24 leader lists, 40
@@ -1352,7 +1352,7 @@ for 2006-07 and 2011-12, none for 2020-21. A full build: 336 requests in 3.9 s, 
 - Both are implemented (the carry-over reads `archive-data/` first). **Recommendation: B**, for reliability and zero CI
   cost; choose A only to keep ESPN-derived files out of the repo. Nothing is committed until the owner decides.
 
-**Phase 6 outcome:** archive built, tested and documented; waiting on the owner decision above. Next recommended:
+**Phase 6 outcome:** archive built, tested and documented; owner chose B (2026-12-17) and the 24 season files plus index are committed in `archive-data/`. Next recommended:
 **Phase 7 (advanced player comparison)**, whose season-over-season part can use the archive's `leaders` for 21 seasons
 (top scorer only is cross-checked) but not team statistics.
 

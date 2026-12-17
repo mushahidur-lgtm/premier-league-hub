@@ -98,6 +98,9 @@ Before every commit: `npm run check`.
 - `public/data/archive/` (index + one file per completed season, from `scripts/build-archive.mjs`) is built once and only
   carried over by the regular run (from `archive-data/`, `public/data/archive/` or the live site); club names and ids in
   it come from ESPN, not `clubs.js`. ESPN team statistics are not archived (missing or wrong for past seasons).
+- `archive-data/` (24 season files + index, 488 KB) **is committed** (owner decision B, 2026-12-17): the one exception to
+  "generated data is not committed". Rebuild with `node scripts/build-archive.mjs --out=archive-data`; `fetch-data.mjs`
+  copies it into the deploy. Never hand-edit.
 - `public/data/*.json` and `public/data/archive/` are generated and git-ignored.
 
 ## CI (GitLab)
