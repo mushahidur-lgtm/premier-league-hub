@@ -49,8 +49,9 @@ pages:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "schedule"
 
-# After a push has deployed: is this commit the build being served, and do the data files load? No browser and
-# nothing to install. Not on schedules, to keep within the CI minutes budget. Exit 2 (data degraded) is a warning.
+# After a push or a scheduled refresh has deployed: is this commit the build being served, are the data files valid
+# and newer than this pipeline? No browser and nothing to install. Exit 2 (data degraded) is a warning.
+# On schedules it costs about 18 s a run (owner approved 2026-12-16).
 smoke:
   stage: verify
   cache: []
@@ -61,6 +62,4 @@ smoke:
   allow_failure:
     exit_codes: 2
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

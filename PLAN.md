@@ -1151,7 +1151,7 @@ and the saved-transfer rule.
 
 - [x] `#/status` from `meta.json` and each file's `asOf`/`carriedOver`/`missing`; no error strings or URLs
 - [x] Schema checks for new fields; degraded versus broken in `smoke.mjs`
-- [ ] Scheduled-run check, **ask first**: designed below, `.gitlab-ci.yml` not changed
+- [x] Scheduled-run check: owner approved 2026-12-16; the two `when: never` lines are removed from the `smoke` job (committed, not pushed; schedule itself unchanged)
 
 **Built 2026-12-16:** committed, not pushed or deployed.
 

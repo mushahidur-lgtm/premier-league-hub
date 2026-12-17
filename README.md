@@ -242,7 +242,7 @@ no addresses or credential-like text) before they are written. Both are generate
 `npm run smoke` checks the deployed files with the same validators. **Broken** (exit 1): the wrong build, a file that
 should be there and isn't, a failed schema check, fewer than 100 stories, or data not refreshed for 24 hours.
 **Degraded** (exit 2, a CI warning): carried-over or missing parts, a degraded pipeline run, data over 10 hours old, or
-a file the run never wrote because its source failed. It runs after pushes, not after scheduled refreshes.
+a file the run never wrote because its source failed. It runs after pushes and after scheduled refreshes (about 18 s each).
 
 ## Compression
 
