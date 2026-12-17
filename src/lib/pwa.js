@@ -15,8 +15,11 @@
 import { useSyncExternalStore } from "react";
 import { ANY_CACHE_VERSION } from "./data.js";
 import { clearMemo } from "./net.js";
+import { BUILD_ID } from "./version.js";
 
 const BASE_URL = import.meta.env?.BASE_URL ?? "/";
+/** The build this page is running (set at registration; the real one comes from the bundle). @type {string | null} */
+let runningBuild = BUILD_ID;
 
 /**
  * @typedef {{ supported: boolean, registered: boolean, controlled: boolean, updateWaiting: boolean,
@@ -58,15 +61,49 @@ const isIos = () =>
   (/iphone|ipad|ipod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
+/**
+ * The build id a worker was made for, asked over a message channel; null if it doesn't answer in time.
+ * @param {ServiceWorker} worker
+ * @param {number} [ms]
+ * @returns {Promise<string | null>}
+ */
+function workerBuild(worker, ms = 1500) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(null), ms);
+    channel.port1.onmessage = (e) => {
+      clearTimeout(timer);
+      resolve(typeof e.data?.build === "string" ? e.data.build : null);
+    };
+    try {
+      worker.postMessage({ type: "VERSION" }, [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
 /** @param {ServiceWorkerRegistration} reg */
 function track(reg) {
   registration = reg;
   const sw = navigator.serviceWorker;
-  const waiting = () => set({ updateWaiting: Boolean(reg.waiting && sw.controller) });
-  waiting();
+  const waiting = async () => {
+    const next = reg.waiting;
+    if (!next || !sw.controller) return set({ updateWaiting: false });
+    // Pages are fetched network first, so a visitor's first load after a deploy already runs the new build while the
+    // old worker still controls it, and the new worker waits behind it. Announcing "a new version" there would be
+    // false: when the waiting worker is this page's own build, let it take over quietly (nothing reloads).
+    if (runningBuild && (await workerBuild(next)) === runningBuild) {
+      next.postMessage({ type: "SKIP_WAITING" });
+      return set({ updateWaiting: false });
+    }
+    set({ updateWaiting: true });
+  };
+  void waiting();
   reg.addEventListener("updatefound", () => {
     const next = reg.installing;
-    next?.addEventListener("statechange", () => next.state === "installed" && waiting());
+    next?.addEventListener("statechange", () => next.state === "installed" && void waiting());
   });
   sw.addEventListener("controllerchange", () => {
     set({ controlled: Boolean(sw.controller) });
@@ -81,15 +118,19 @@ function track(reg) {
 /**
  * Registers `<base>sw.js` with the base as scope. Resolves with the registration, or null when this browser has no
  * service workers, the file is missing or registration is refused.
+ * @param {{ build?: string | null }} [opts] the build this page is running
  * @returns {Promise<ServiceWorkerRegistration | null>}
  */
-export async function registerServiceWorker() {
+export async function registerServiceWorker({ build = BUILD_ID } = {}) {
+  runningBuild = build;
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
   try {
     const reg = await navigator.serviceWorker.register(`${BASE_URL}sw.js`, {
       scope: BASE_URL,
       updateViaCache: "none",
     });
+    // A browser that blocks workers (or a policy) can resolve with nothing instead of refusing.
+    if (!reg) return null;
     track(reg);
     return reg;
   } catch {

@@ -3,7 +3,9 @@
 // playwright.config.js); here they are on, and `context.route` (not `page.route`) is what sees a worker's requests.
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { axeClean, expectNoProblems, noOverflow, watch } from "./support.js";
+import { RECORDED } from "./mock.js";
 
 const BASE = "/premier-league-hub/";
 
@@ -89,28 +91,77 @@ test("first install: registers at the base path, saves the shell, and never save
   expect(urls.some((u) => u.endsWith("manifest.json"))).toBe(true);
 });
 
-test("offline boot: the saved site opens, says it is offline, shows saved copies and nothing as live", async ({
+/** Uncaught errors on the page, which the offline tests check even though they allow failed-request console noise. */
+const uncaught = (page) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  return errors;
+};
+const offlineBar = (page) => page.getByRole("status").filter({ hasText: "You’re offline" });
+
+const scoreboard = JSON.parse(readFileSync(new URL("./fixtures/scoreboard.json", import.meta.url), "utf8"));
+/** The recorded gameweek with Fulham at Man City in play, 1-0. */
+function withLive() {
+  const live = structuredClone(scoreboard);
+  const comp = live.events.find((e) => e.shortName === "FUL @ MNC").competitions[0];
+  Object.assign(comp.status.type, { state: "in", completed: false });
+  comp.status.displayClock = "63'";
+  comp.competitors.find((c) => c.homeAway === "home").score = "1";
+  comp.competitors.find((c) => c.homeAway === "away").score = "0";
+  return live;
+}
+
+test("offline boot: the saved site opens, says it is offline, and key screens visited before still open", async ({
   page,
   context,
 }, info) => {
   desktopOnly(info.project.name);
   info.annotations.push({ type: "expects-console-errors" }); // blocked crest images and the like
+  const errors = uncaught(page);
   await installed(page);
-  // Let the first visit save its data copies.
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Visit what will be opened offline, so its code and data are saved.
+  const screens = ["./#/table", `./#/club/${RECORDED.club}`, "./#/fpl?view=planner", "./"];
+  for (const s of screens) {
+    await page.goto(s);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
   await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "You’re offline" })).toBeVisible();
+  await expect(offlineBar(page)).toBeVisible();
   await expect(page.getByText(/· saved copy/).first()).toBeVisible();
-  await expect(page.getByText("LIVE", { exact: true })).toHaveCount(0);
-  await page.goto("./#/table");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "You’re offline" })).toBeVisible();
+  for (const s of screens) {
+    await page.goto(s);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(offlineBar(page)).toBeVisible();
+  }
+  expect(errors).toEqual([]);
   // Coming back online clears the bar and refreshes.
   await context.setOffline(false);
-  await expect(page.getByRole("status").filter({ hasText: "You’re offline" })).toHaveCount(0);
+  await expect(offlineBar(page)).toHaveCount(0);
+});
+
+test("a match in play is LIVE online, and its saved copy is never LIVE offline", async ({ page, context }, info) => {
+  desktopOnly(info.project.name);
+  info.annotations.push({ type: "expects-console-errors" });
+  const errors = uncaught(page);
+  await page.route(/\/scoreboard\?dates=/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(withLive()) }),
+  );
+  await installed(page, "./#/matches");
+  await expect(page.getByText(/^LIVE/).first()).toBeVisible();
+  await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(offlineBar(page)).toBeVisible();
+  await expect(page.getByText(/live scores are unavailable|saved copy/i).first()).toBeVisible();
+  await expect(page.getByText(/^LIVE/)).toHaveCount(0);
+  await expect(page.getByText(/live now/i)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  // Back online it is live again, from fresh data.
+  await context.setOffline(false);
+  await expect(page.getByText(/^LIVE/).first()).toBeVisible();
 });
 
 test("a new build waits until the visitor presses Reload, then takes over and removes the old shell", async ({
@@ -190,8 +241,7 @@ test("the offline settings fit and pass axe at this width", async ({ page }) => 
   await axeClean(page);
 });
 
-test("the offline bar fits and passes axe, in both themes", async ({ page, context }, info) => {
-  desktopOnly(info.project.name);
+test("the offline bar fits and passes axe, in both themes, at every width", async ({ page, context }, info) => {
   info.annotations.push({ type: "expects-console-errors" });
   await installed(page);
   await context.setOffline(true);

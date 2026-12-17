@@ -605,7 +605,8 @@ export default function MatchPage({ eventId }) {
   const status = summary.data?.status;
   const live = isLive(status);
   // Live data: while the match is in play the summary is fetched again every minute (tab visible).
-  useLivePoll(summary.reload, live, LIVE_POLL_MS);
+  // From the data as loaded: after a failed poll the shown copy is not live, but the match still is, so keep trying.
+  useLivePoll(summary.reload, isLive(summary.rawData?.status), LIVE_POLL_MS);
   const observed = useMemo(() => {
     const m = matchFromSummary(summary.data);
     return m ? [m] : [];

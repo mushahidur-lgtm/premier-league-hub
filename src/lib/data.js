@@ -667,7 +667,7 @@ export function resetSourceState() {
 /**
  * @typedef {"loading" | "ok" | "empty" | "refreshing" | "error" | "idle"} SourceStatus
  * @typedef {{
- *   status: SourceStatus, data: any, error: string | null, warnings: string[], savedAt: Date | null,
+ *   status: SourceStatus, data: any, rawData: any, error: string | null, warnings: string[], savedAt: Date | null,
  *   asOf: Date | null, stale: boolean, empty: boolean, source: { name: string, detail: string } | null, reload: () => Promise<boolean>
  * }} SourceState
  */
@@ -708,6 +708,8 @@ function initial(key) {
  *             error (see `error`; `data` may still hold the last good copy) · idle (no key)
  *   stale     true when `data` is a saved copy, a refresh failed, or `asOf` is older than
  *             STALE_AFTER_MS for this kind, so the UI can say so
+ *   rawData   `data` exactly as loaded, for deciding whether to keep polling: `data` itself never shows a saved copy of
+ *             live data as in play, but one failed poll must not stop the polling of a match that was
  *   savedAt   when `data` was fetched; `source` names where it came from
  *   asOf      when the data was produced (news: the pipeline run; otherwise = savedAt). Show this one.
  *
@@ -787,6 +789,7 @@ export function useSource(key, { isEmpty = isEmptyData } = {}) {
   return {
     status: state.status === "ok" && empty ? "empty" : state.status,
     data: shown,
+    rawData: state.data,
     error: state.error,
     warnings: state.warnings,
     savedAt: state.savedAt,

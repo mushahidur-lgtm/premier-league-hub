@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OfflineSettings from "../../src/components/OfflineSettings.jsx";
 import { Section } from "../../src/components/ui.jsx";
@@ -12,6 +12,7 @@ import {
   describeSavedCopies,
   registerServiceWorker,
   resetPwa,
+  usePwa,
 } from "../../src/lib/pwa.js";
 import { espnEvent } from "./helpers.js";
 
@@ -143,19 +144,53 @@ describe("the service worker in the page", () => {
     });
   });
 
+  it("copes with a browser that resolves registration with nothing (workers blocked)", async () => {
+    const { sw } = fakeServiceWorker();
+    sw.register.mockResolvedValue(undefined);
+    expect(await registerServiceWorker()).toBeNull();
+  });
+
   it("copes with a refused registration", async () => {
     const { sw } = fakeServiceWorker();
     sw.register.mockRejectedValue(new Error("SecurityError"));
     expect(await registerServiceWorker()).toBeNull();
   });
 
-  it("asks a waiting build to take over only when told to, and not before", async () => {
-    const waiting = { postMessage: vi.fn() };
+  /** A waiting worker that answers the page's "which build are you?" like sw.js does. */
+  const waitingFor = (build) => ({
+    postMessage: vi.fn((message, ports) => message.type === "VERSION" && ports?.[0].postMessage({ build })),
+  });
+  const skips = (w) => w.postMessage.mock.calls.filter(([m]) => m.type === "SKIP_WAITING");
+
+  it("announces a new version only for a waiting build that is not this page's, and swaps nothing until told", async () => {
+    const waiting = waitingFor("next");
     fakeServiceWorker({ waiting });
-    await registerServiceWorker();
-    expect(waiting.postMessage).not.toHaveBeenCalled();
+    const { result } = renderHook(() => usePwa());
+    await act(async () => void (await registerServiceWorker({ build: "current" })));
+    await waitFor(() => expect(result.current.updateWaiting).toBe(true));
+    expect(skips(waiting)).toHaveLength(0);
     expect(applyUpdate()).toBe(true);
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    expect(skips(waiting)).toHaveLength(1);
+  });
+
+  it("takes over quietly, with no banner, when the waiting worker is this page's own build", async () => {
+    // Pages load network first: the first visit after a deploy already runs the new build while the old worker
+    // still controls it, and the new worker waits behind it. That is not "a new version is available".
+    const waiting = waitingFor("current");
+    fakeServiceWorker({ waiting });
+    const { result } = renderHook(() => usePwa());
+    await act(async () => void (await registerServiceWorker({ build: "current" })));
+    await waitFor(() => expect(skips(waiting)).toHaveLength(1));
+    expect(result.current.updateWaiting).toBe(false);
+  });
+
+  it("announces a waiting worker that does not answer (better a banner than a missed update)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fakeServiceWorker({ waiting: { postMessage: vi.fn() } });
+    const { result } = renderHook(() => usePwa());
+    await act(async () => void (await registerServiceWorker({ build: "current" })));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+    expect(result.current.updateWaiting).toBe(true);
   });
 });
 

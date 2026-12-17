@@ -1000,6 +1000,11 @@ and the facts checked so far.
 - Some standings point adjustments are not in `deductions` (2009-10 Portsmouth: 9 points short, `deductions` 0).
   Show ESPN's points and flag the difference; never recompute a table from W and D.
 - Notifications cannot be complete in phase 2 (see the matrix).
+- Phase 5 task text listed eight preference keys that must survive clearing: also `plh-theme`,
+  `plh-pinned-matches-v1` and the older ones exist, so clearing is an allowlist of what it deletes (`plh-*` caches and
+  `plh-cache-v<N>` keys), never "everything except these". (`plh-alerts-on` is only a notification tag, not a key.)
+- Playwright's `context.route` cannot intercept a service worker's own script fetch (checked, with and without the
+  experimental env var), and headless Chromium always denies notification permission: both limit what e2e can show.
 - One origin for all of a user's GitLab Pages projects: every `mushahidur.gitlab.io` project shares
   `localStorage` and Cache Storage. Keys and cache names must start `plh-`, and cleanup must only delete those.
 
@@ -1202,10 +1207,14 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
 
 **Built 2026-12-16:** committed, not pushed or deployed. Real phones and a real GitLab Pages deploy not tested.
 
-- Evidence: `npm run check` passes (62 files / 1097 unit tests, was 60 / 1038); full `npx playwright test --workers=3`
-  292 passed, 107 skipped by design, 0 failed; `tests/e2e/pwa.spec.js` runs the worker's lifecycle in Chromium (first
+- Evidence: `npm run check` passes (63 files / 1102 unit tests, was 60 / 1038); full `npx playwright test --workers=3`
+  (399 tests): 293 passed, 107 skipped by design, 2 failed. One was this phase's own assertion (a regex that missed
+  "LIVE" glued to the clock; fixed, the whole `pwa.spec.js` then passed: 17 passed on three widths). The other was
+  `#/stats` at 390 px reporting horizontal overflow once under load; it passed alone and in the three earlier full
+  runs, and its cause is **not established** (not touched by this phase). Before that an earlier full run had caught a
+  real bug (a browser that blocks workers resolves `register()` with nothing; fixed, unit-tested). Also: `tests/e2e/pwa.spec.js` runs the worker's lifecycle in Chromium (first
   install, update, offline boot, cleared copies, no worker support) with axe at 375, 768 and 1280 px (offline bar in
-  light and dark). Main chunk 102.08 KB gzip (was 100.12); `sw.js` is its own file, 8 KB (3 KB gzipped).
+  light and dark). Main chunk 102.27 KB gzip (was 100.12); `sw.js` is its own file, 8 KB (3 KB gzipped).
 - Decisions: the worker keeps the **shell only** (page, every script and stylesheet of the build, latin fonts, manifest,
   192 px icon, about 34 files). Data files, `version.json`, `sw.js`, ESPN requests and crests pass through untouched:
   a worker-cached `league.json` or scoreboard would look fresh to `loadSource` (`savedAt` = now, `fresh` true) and
@@ -1216,6 +1225,12 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
   the "new version" bar posts SKIP_WAITING (no automatic skipWaiting, so no refresh mid-match). `register` uses
   `updateViaCache: "none"`. `caches.match` uses `ignoreVary`: files are saved by address, the browser's request
   carries Accept-Encoding, and without it every lookup missed (found in the first offline test).
+- A false "new version" bar was possible: pages load network first, so the first visit after a deploy already runs the
+  new build while the old worker still controls it and the new one waits. `pwa.js` now asks a waiting worker which
+  build it is (message channel, 1.5 s) and, when it is this page's own, lets it take over silently; only a different
+  build shows the bar (an unanswered worker also shows it). Same path covers Reload after a version.json notice.
+- One failed poll must not stop live polling: `useSource` now also returns `rawData`, and the match page polls from
+  that (the shown copy is not live after a failure, the match still is). A unit test fails without the change.
 - Saved scores: `useSource` returns live-kind data (scoreboard, scoreboards, schedule, summary, months) from a saved
   copy, or after a failed refresh, with ESPN's "in" changed to "pre" (`unliveData`). So the LIVE pill, "Live now",
   the live count, polling and alerts all stop treating it as in play without touching each component. The match then
@@ -1226,7 +1241,7 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
   persisted keys, so reconnecting announces nothing twice.
 - Clear saved copies (on `#/status`, "Offline use and saved copies"): deletes Cache Storage names starting `plh-` and
   `plh-cache-v<N>` keys only, then asks the running worker to save the shell again (registering the same file again
-  does nothing: found in the first e2e run). Unit test seeds the eight preference keys plus theme, pins and alerts and
+  does nothing: found in the first e2e run). Unit test seeds the eight preference keys plus theme and pins and
   asserts every one survives. Disabled offline, so the site cannot strand itself without a shell.
 - Notifications: `showBrowserNotification` is now async and prefers `registration.showNotification` (data carries the
   match id; the worker's `notificationclick` focuses an open tab or opens `#/match/<id>`, digits only), falling back
@@ -1242,7 +1257,7 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
   release" test serves the site through a second local server that changes `sw.js`'s build id.
 - Requests: one `sw.js` check per page load (browser, uncached) and per hourly return to the tab; install fetches the
   shell once per build (about 34 files; 300 KB gzipped). No new request from the pages. CI: no change.
-- Not checked: a real phone (install, Home Screen, iOS notifications, a notification tap); `showNotification` in
+- Not checked: the offline bar at exactly 1024 and 1440 px (the e2e projects are 1280, 768 and 375), keyboard-only use of the install and clear buttons (both are plain buttons), a real phone (install, Home Screen, iOS notifications, a notification tap); `showNotification` in
   headless Chromium (permission is always denied there, so only unit tests cover it); a Pages deploy (`max-age=600`
   on `sw.js` is bypassed by `updateViaCache: "none"` and the 24 hour browser rule, not measured); the CDN's
   response to `Vary`; the smoke job against a deployed worker.

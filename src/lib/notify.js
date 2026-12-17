@@ -156,7 +156,17 @@ export function browserPermission() {
 export async function showBrowserNotification({ title, body, key, matchId }) {
   if (browserPermission() !== "granted") return false;
   try {
-    const reg = await navigator.serviceWorker?.getRegistration?.(import.meta.env?.BASE_URL ?? "/");
+    const sw = navigator.serviceWorker;
+    let reg = await sw?.getRegistration?.(import.meta.env?.BASE_URL ?? "/");
+    // Early in a first visit the worker is still installing: wait a moment for it rather than fall back to a
+    // constructor that phones refuse.
+    if (reg && !reg.active) {
+      let timer;
+      reg = await Promise.race([
+        sw.ready,
+        new Promise((resolve) => (timer = setTimeout(() => resolve(null), 3000))),
+      ]).finally(() => clearTimeout(timer));
+    }
     if (reg?.active && typeof reg.showNotification === "function") {
       await reg.showNotification(title, { body, tag: key, data: { matchId: matchId ?? null } });
       return true;
