@@ -168,7 +168,7 @@ async function main() {
       players: rosters.reduce((n, r) => n + r.players.length, 0),
       itemsWithPlayers: items.filter((i) => i.players.length).length,
     },
-    rosters: rosters.map((r) => ({ club: r.club, ok: r.ok, players: r.players.length, error: r.error })),
+    rosters: rosters.map((r) => ({ club: r.club, ok: r.ok, players: r.players.length })),
     stats: stats.file
       ? {
           missing: stats.file.missing,
@@ -203,11 +203,9 @@ async function main() {
     feeds: results.map((r) => ({
       club: r.feed.club,
       outlet: r.feed.outlet,
-      url: r.feed.url,
       ok: r.ok,
       status: r.status,
       items: r.items.length,
-      error: r.error,
       ms: r.ms,
     })),
   };

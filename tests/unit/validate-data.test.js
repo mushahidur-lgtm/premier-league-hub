@@ -65,7 +65,7 @@ describe("validateMeta", () => {
     problems: [],
     counts: { feeds: 1, feedsOk: 1 },
     rosters: [],
-    feeds: [{ club: "arsenal", outlet: "bbc", url: "https://feeds.bbci.co.uk/x.xml", ok: true, error: null }],
+    feeds: [{ club: "arsenal", outlet: "bbc", ok: true, status: 200, items: 3, ms: 90 }],
     ...over,
   });
   it("accepts the e2e fixture (an older file without rosters) and a current one", () => {
@@ -73,13 +73,24 @@ describe("validateMeta", () => {
     expect(validateMeta(meta())).toEqual([]);
   });
   it("finds IP addresses and credentials anywhere in it", () => {
-    const leak = (error) => meta({ feeds: [{ url: "https://x.test/f", ok: false, error }] });
+    const leak = (problem) => meta({ problems: [problem] });
     expect(validateMeta(leak("connect ECONNREFUSED 151.101.0.81:443")).join()).toMatch(/IP address/);
     expect(validateMeta(leak("connect to 2a04:4e42:0:0:0:0:0:81 failed")).join()).toMatch(/IP address/);
     expect(validateMeta(leak("Authorization: Bearer x")).join()).toMatch(/credential/);
   });
   it("doesn't mistake times for addresses", () => {
     expect(validateMeta(meta({ problems: ["kick-off 10:00:00 moved"] }))).toEqual([]);
+  });
+  it("keeps feed addresses and error text out of the public file", () => {
+    const feed = { club: null, outlet: "bbc", ok: false, status: 0, items: 0, ms: 5 };
+    expect(validateMeta(meta({ feeds: [{ ...feed, url: "https://x.test/f" }] })).join()).toMatch(/feed address/);
+    expect(validateMeta(meta({ feeds: [{ ...feed, error: "fetch failed (ENOTFOUND)" }] })).join()).toMatch(
+      /error text/,
+    );
+    expect(
+      validateMeta(meta({ rosters: [{ club: "arsenal", ok: false, players: 0, error: "No players" }] })).join(),
+    ).toMatch(/rosters has error text/);
+    expect(validateMeta(meta({ feeds: [feed], rosters: [{ club: "arsenal", ok: true, players: 30 }] }))).toEqual([]);
   });
   it("rejects malformed counts and feeds", () => {
     expect(validateMeta(meta({ counts: { feeds: -1 } })).join()).toMatch(/not a count/);

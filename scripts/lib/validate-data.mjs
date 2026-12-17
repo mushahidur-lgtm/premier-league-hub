@@ -99,9 +99,12 @@ export function validateMeta(meta) {
   if (!Array.isArray(meta.feeds)) p.push("feeds is not an array");
   else
     meta.feeds.forEach((/** @type {any} */ f, /** @type {number} */ i) => {
-      if (!isObj(f) || typeof f.ok !== "boolean" || typeof f.url !== "string") p.push(`feeds[${i}] malformed`);
+      if (!isObj(f) || typeof f.ok !== "boolean") p.push(`feeds[${i}] malformed`);
+      // The public file carries no feed addresses and no error text; the run log has them.
+      else if ("url" in f || "error" in f) p.push(`feeds[${i}] has a feed address or error text`);
     });
   if (meta.rosters !== undefined && !Array.isArray(meta.rosters)) p.push("rosters is not an array");
+  else if (meta.rosters?.some((/** @type {any} */ r) => !isObj(r) || "error" in r)) p.push("rosters has error text");
   // What the data status page reads. Older files have none of it, so each is checked only when present.
   if (meta.status !== undefined && !["ok", "degraded"].includes(meta.status)) p.push("status is not ok or degraded");
   if (meta.problems !== undefined && !(Array.isArray(meta.problems) && meta.problems.every(isText)))

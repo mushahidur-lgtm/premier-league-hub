@@ -35,7 +35,7 @@ test("a troubled run is described without feed addresses or error messages", asy
   m.status = "degraded";
   m.problems = ["2 of 57 feeds failed"];
   m.counts.feedsOk = 55;
-  Object.assign(m.feeds[0], { ok: false, error: "getaddrinfo ENOTFOUND (ENOTFOUND)" });
+  m.feeds[0].ok = false;
   m.fpl.carriedOver = true;
   m.league.missing = ["leaders"];
   m.stats.asOf.previous = "2026-11-18T08:00:00.000Z";
