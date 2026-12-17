@@ -59,6 +59,8 @@ export function titleFor(route, ctx = {}) {
                     : route.view === "compare"
                       ? `Compare FPL players · ${SITE_NAME}`
                       : `Fantasy Premier League · ${SITE_NAME}`;
+    case "calendar":
+      return `Fixture calendar · ${SITE_NAME}`;
     case "search":
       return route.query ? `Search: ${route.query} · ${SITE_NAME}` : `Search · ${SITE_NAME}`;
     default:

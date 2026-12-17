@@ -10,11 +10,17 @@ import { isDayKey } from "./fixtures.js";
  *       metric: string | null, per: boolean }
  *   | { name: "archive", season: number | null, view: ArchiveView, club: string | null, vs: string | null }
  *   | { name: "fpl" } & FplRoute
+ *   | { name: "calendar" } & CalendarRoute
  *   | { name: "search", query: string, type?: SearchType } | { name: "not-found", path: string }} Route
  * @typedef {{ view: "date", date: string | null, weekend: boolean, show: DayShow, who: DayWho,
  *   club: string | null }} DateRoute `date` null means today, so the link keeps meaning "today".
  * @typedef {"all" | "live" | "upcoming" | "awaiting" | "completed" | "postponed"} DayShow
  * @typedef {"all" | "followed" | "pinned"} DayWho
+ * @typedef {{ view: "month" | "agenda", month: string | null, date: string | null,
+ *   span: import("./calendar.js").CalendarSpan, from: string | null, to: string | null, club: string | null,
+ *   who: DayWho, side: import("./calendar.js").CalendarSide, show: DayShow, gw: number | null,
+ *   weeks: import("./calendar.js").CalendarWeeks, gws: number | null }} CalendarRoute
+ *   `month` and `date` null mean this month and today, so a link keeps meaning "now".
  * @typedef {"table" | "results" | "clubs" | "leaders"} ArchiveView
  * @typedef {"summary" | "attack" | "passing" | "defending" | "keeping"} CompareMode
  * @typedef {"teams" | "players" | "progression"} StatsView
@@ -56,10 +62,43 @@ export const DAY_SHOWS = ["all", "live", "upcoming", "awaiting", "completed", "p
 /** @type {DayWho[]} */
 export const DAY_WHO = ["all", "followed", "pinned"];
 
+/** @type {import("./calendar.js").CalendarSpan[]} */
+export const CALENDAR_SPANS = ["week", "today", "weekend", "month", "range"];
+/** @type {import("./calendar.js").CalendarSide[]} */
+export const CALENDAR_SIDES = ["all", "home", "away"];
+/** @type {import("./calendar.js").CalendarWeeks[]} */
+export const CALENDAR_WEEKS = ["all", "double", "blank"];
+/** A real month written "YYYY-MM". @param {unknown} s @returns {s is string} */
+export const isMonthKey = (s) => typeof s === "string" && /^\d{4}-\d{2}$/.test(s) && isDayKey(`${s}-01`);
+
 const SLUG = /^[a-z0-9-]+$/;
 const YEAR = /^[0-9]{4}$/;
 const DIGITS = /^[0-9]+$/;
 const WORD = /^[A-Za-z0-9]{1,30}$/;
+
+/** @param {URLSearchParams} q @returns {Route} */
+function parseCalendar(q) {
+  const day = (/** @type {string} */ k) => (isDayKey(q.get(k)) ? q.get(k) : null);
+  const club = q.get("club") ?? "";
+  const gw = Number(q.get("gw"));
+  const gws = Number(q.get("gws"));
+  return {
+    name: "calendar",
+    view: q.get("view") === "agenda" ? "agenda" : "month",
+    month: isMonthKey(q.get("month")) ? q.get("month") : null,
+    date: day("date"),
+    span: CALENDAR_SPANS.find((s) => s === q.get("span")) ?? "week",
+    from: day("from"),
+    to: day("to"),
+    club: SLUG.test(club) ? club : null,
+    who: DAY_WHO.find((w) => w === q.get("who")) ?? "all",
+    side: CALENDAR_SIDES.find((x) => x === q.get("side")) ?? "all",
+    show: DAY_SHOWS.find((x) => x === q.get("show")) ?? "all",
+    gw: Number.isInteger(gw) && gw >= 1 && gw <= 50 ? gw : null,
+    weeks: CALENDAR_WEEKS.find((x) => x === q.get("weeks")) ?? "all",
+    gws: FPL_GAMEWEEKS.includes(gws) ? gws : null,
+  };
+}
 
 /**
  * Parse a location hash such as "#/club/<slug>" into a route.
@@ -100,6 +139,7 @@ export function parseHash(hash) {
     const gw = Number(q.get("gw"));
     return { name: "matches", gw: Number.isInteger(gw) && gw >= 1 && gw <= 50 ? gw : null };
   }
+  if (parts.length === 1 && parts[0] === "calendar") return parseCalendar(new URLSearchParams(queryPart));
   if (parts[0] === "club" && parts.length === 2 && /^[a-z0-9-]+$/.test(parts[1])) {
     return { name: "club", slug: parts[1] };
   }
@@ -297,6 +337,21 @@ export function toHash(route) {
       if (route.doubtful) q.set("doubtful", "1");
       if (route.regular) q.set("regular", "1");
       return q.size ? `#/fpl?${q}` : "#/fpl";
+    }
+    case "calendar": {
+      const q = new URLSearchParams();
+      if (route.view === "agenda") q.set("view", "agenda");
+      if (route.month) q.set("month", route.month);
+      if (route.date) q.set("date", route.date);
+      if (route.view === "agenda" && route.span !== "week") q.set("span", route.span);
+      if (route.view === "agenda" && route.span === "range") {
+        if (route.from) q.set("from", route.from);
+        if (route.to) q.set("to", route.to);
+      }
+      for (const k of /** @type {const} */ (["club", "gw", "gws"])) if (route[k] != null) q.set(k, String(route[k]));
+      for (const k of /** @type {const} */ (["who", "side", "show", "weeks"]))
+        if (route[k] !== "all") q.set(k, route[k]);
+      return q.size ? `#/calendar?${q}` : "#/calendar";
     }
     case "search": {
       const q = [route.query && `q=${encodeURIComponent(route.query)}`, route.type && `type=${route.type}`].filter(
