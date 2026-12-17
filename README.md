@@ -13,39 +13,43 @@ Live: **https://mushahidur.gitlab.io/premier-league-hub/** · Source: [GitLab](h
 Taken by Playwright from the production build (`npm run screenshots`) with the recorded e2e fixtures. Club crests are
 live from ESPN's CDN. The injury story in the squad shot is the made-up fixture story the e2e tests use for rule 3.
 
-| League home                                                     | League home at 375 px                                                         |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| ![League home](docs/screenshots/home.png)                       | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
-| **My Football**                                                 | **My Football at 375 px**                                                     |
-| ![My Football](docs/screenshots/my-football.png)                | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
-| **Matchday**                                                    | **Match centre**                                                              |
-| ![Matchday](docs/screenshots/matchday.png)                      | ![Match centre](docs/screenshots/match.png)                                   |
-| **Matches by date**                                             | **Matches by date on a phone**                                                |
-| ![Matches by date](docs/screenshots/matches-date.png)           | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
-| **Line-ups on the pitch**                                       | **Club page**                                                                 |
-| ![Line-ups on the pitch](docs/screenshots/lineups.png)          | ![Club page](docs/screenshots/club.png)                                       |
-| **Fantasy squad planner**                                       | **Fixture difficulty**                                                        |
-| ![Fantasy squad planner](docs/screenshots/fpl-squad.png)        | ![Fixture difficulty](docs/screenshots/fpl-fixtures.png)                      |
-| **FPL transfer planner**                                        | **Captaincy figures**                                                         |
-| ![FPL transfer planner](docs/screenshots/fpl-planner.png)       | ![Captaincy figures](docs/screenshots/fpl-captain.png)                        |
-| **Chip planner**                                                | **Transfer planner at 375 px**                                                |
-| ![Chip planner](docs/screenshots/fpl-chips.png)                 | ![Transfer planner at 375 px](docs/screenshots/fpl-planner-mobile.png)        |
-| **Captaincy at 375 px**                                         | **Chip planner at 375 px**                                                    |
-| ![Captaincy at 375 px](docs/screenshots/fpl-captain-mobile.png) | ![Chip planner at 375 px](docs/screenshots/fpl-chips-mobile.png)              |
-| **Player profile**                                              | **Compare two players**                                                       |
-| ![Player profile](docs/screenshots/player.png)                  | ![Compare two players](docs/screenshots/compare.png)                          |
-| **FPL transfer assistant**                                      | **Squad with an injury note from the news**                                   |
-| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png)   | ![Squad with an injury note from the news](docs/screenshots/squad-injury.png) |
-| **Fixtures by gameweek**                                        | **Top scorers and assists**                                                   |
-| ![Fixtures by gameweek](docs/screenshots/gameweek.png)          | ![Top scorers and assists](docs/screenshots/leaders.png)                      |
-| **Team statistics**                                             | **Position by gameweek**                                                      |
-| ![Team statistics](docs/screenshots/stats-teams.png)            | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
-| **Transfers and contracts**                                     | **Position by gameweek on a phone**                                           |
-| ![Transfers and contracts](docs/screenshots/transfers.png)      | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
-| **Data status**                                                 | **Data status at 375 px**                                                     |
-| ![Data status](docs/screenshots/data-status.png)                | ![Data status at 375 px](docs/screenshots/data-status-mobile.png)             |
-| **Offline use and saved copies**                                | **Offline at 375 px**                                                         |
-| ![Offline settings](docs/screenshots/offline-settings.png)      | ![Home while offline](docs/screenshots/offline-home-mobile.png)               |
+| League home                                                               | League home at 375 px                                                         |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![League home](docs/screenshots/home.png)                                 | ![League home at 375 px](docs/screenshots/home-mobile.png)                    |
+| **My Football**                                                           | **My Football at 375 px**                                                     |
+| ![My Football](docs/screenshots/my-football.png)                          | ![My Football at 375 px](docs/screenshots/my-football-mobile.png)             |
+| **Matchday**                                                              | **Match centre**                                                              |
+| ![Matchday](docs/screenshots/matchday.png)                                | ![Match centre](docs/screenshots/match.png)                                   |
+| **Matches by date**                                                       | **Matches by date on a phone**                                                |
+| ![Matches by date](docs/screenshots/matches-date.png)                     | ![Matches by date at 375 px](docs/screenshots/matches-date-mobile.png)        |
+| **Line-ups on the pitch**                                                 | **Club page**                                                                 |
+| ![Line-ups on the pitch](docs/screenshots/lineups.png)                    | ![Club page](docs/screenshots/club.png)                                       |
+| **Fantasy squad planner**                                                 | **Fixture difficulty**                                                        |
+| ![Fantasy squad planner](docs/screenshots/fpl-squad.png)                  | ![Fixture difficulty](docs/screenshots/fpl-fixtures.png)                      |
+| **FPL transfer planner**                                                  | **Captaincy figures**                                                         |
+| ![FPL transfer planner](docs/screenshots/fpl-planner.png)                 | ![Captaincy figures](docs/screenshots/fpl-captain.png)                        |
+| **Chip planner**                                                          | **Transfer planner at 375 px**                                                |
+| ![Chip planner](docs/screenshots/fpl-chips.png)                           | ![Transfer planner at 375 px](docs/screenshots/fpl-planner-mobile.png)        |
+| **Captaincy at 375 px**                                                   | **Chip planner at 375 px**                                                    |
+| ![Captaincy at 375 px](docs/screenshots/fpl-captain-mobile.png)           | ![Chip planner at 375 px](docs/screenshots/fpl-chips-mobile.png)              |
+| **Player profile**                                                        | **Compare two players**                                                       |
+| ![Player profile](docs/screenshots/player.png)                            | ![Compare two players](docs/screenshots/compare.png)                          |
+| **FPL transfer assistant**                                                | **Squad with an injury note from the news**                                   |
+| ![FPL transfer assistant](docs/screenshots/fpl-assistant.png)             | ![Squad with an injury note from the news](docs/screenshots/squad-injury.png) |
+| **Fixtures by gameweek**                                                  | **Top scorers and assists**                                                   |
+| ![Fixtures by gameweek](docs/screenshots/gameweek.png)                    | ![Top scorers and assists](docs/screenshots/leaders.png)                      |
+| **Team statistics**                                                       | **Position by gameweek**                                                      |
+| ![Team statistics](docs/screenshots/stats-teams.png)                      | ![Position by gameweek](docs/screenshots/stats-progression.png)               |
+| **Transfers and contracts**                                               | **Position by gameweek on a phone**                                           |
+| ![Transfers and contracts](docs/screenshots/transfers.png)                | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
+| **Data status**                                                           | **Data status at 375 px**                                                     |
+| ![Data status](docs/screenshots/data-status.png)                          | ![Data status at 375 px](docs/screenshots/data-status-mobile.png)             |
+| **Archive: a season's table with its notes**                              | **Archive: a club's season**                                                  |
+| ![Archive table](docs/screenshots/archive-table.png)                      | ![Archive club](docs/screenshots/archive-club.png)                            |
+| **Archive results at 375 px**                                             |                                                                               |
+| ![Archive results at 375 px](docs/screenshots/archive-results-mobile.png) |                                                                               |
+| **Offline use and saved copies**                                          | **Offline at 375 px**                                                         |
+| ![Offline settings](docs/screenshots/offline-settings.png)                | ![Home while offline](docs/screenshots/offline-home-mobile.png)               |
 
 ## What's on it
 
@@ -61,6 +65,13 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   injuries, match news, analysis, league-wide); the other headlines sit under "Around the league". The home page
   opens on the league overview until you pick My Football, and then remembers your choice. Everything is stored in
   this browser only (`localStorage`, no account, nothing sent anywhere); clearing site data removes it.
+- **Archive** (`#/archive?season=&view=table|results|clubs|leaders&club=&vs=`, linked from Table and Statistics):
+  the 24 completed seasons from 2002-03. Per season: ESPN's final table (with its points, never recomputed, and a note
+  where wins and draws do not add up to them), every result grouped by month (filter by club, and by club against a
+  rival), a club's figures worked out from its results (home and away, clean sheets, runs, biggest win and defeat) with
+  its finish in every season, and the top scorers and assisters where they passed a check. Each season shows how many
+  results it has and what was filled or flagged, and one panel lists the coverage of all seasons and what is left out
+  (matchweek numbers, team statistics, expected goals). Only the chosen season's file is loaded.
 - **Matchday** (`#/matches?gw=`): one FPL gameweek, live matches first. The header gives the dates, how many matches
   are completed, live and upcoming, and previous / next. Cards show scorers and red cards (from ESPN's scoreboard, no
   extra requests), kick-off in your timezone with a countdown, and a link to the match centre. Postponed matches, and
@@ -179,23 +190,24 @@ an ordinary website.
 
 ## Commands
 
-| Command                       | What it does                                                             |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`                 | Dev server                                                               |
-| `npm run build`               | Production build to `dist/`                                              |
-| `npm run preview`             | Serve the build at `/premier-league-hub/`                                |
-| `npm test`                    | Vitest unit tests                                                        |
-| `npm run lint`                | ESLint (including React hooks rules)                                     |
-| `npm run audit:prod`          | Fail on high/critical advisories in shipped dependencies (CI)            |
-| `npm run deps:check`          | Full audit, then `npm outdated` (monthly; exit 1 = something to review)  |
-| `npm run typecheck`           | TypeScript check of every `// @ts-check` file (no emit)                  |
-| `npm run format:check`        | Prettier check (`npm run format` to fix)                                 |
-| `npm run e2e`                 | Playwright (Chromium; 375 to 1440 px; axe), local only                   |
-| `npm run e2e:record`          | Re-record the e2e fixtures from the live APIs                            |
-| `npm run screenshots`         | Retake `docs/screenshots/*.png` and the Open Graph image `public/og.png` |
-| `node scripts/fetch-data.mjs` | Fetch news feeds and squads into `public/data/`                          |
-| `npm run check`               | Lint, typecheck, unit tests, build and format check                      |
-| `npm run smoke`               | Check the live site's build and data files (CI runs it after each push)  |
+| Command                          | What it does                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev`                    | Dev server                                                                          |
+| `npm run build`                  | Production build to `dist/`                                                         |
+| `npm run preview`                | Serve the build at `/premier-league-hub/`                                           |
+| `npm test`                       | Vitest unit tests                                                                   |
+| `npm run lint`                   | ESLint (including React hooks rules)                                                |
+| `npm run audit:prod`             | Fail on high/critical advisories in shipped dependencies (CI)                       |
+| `npm run deps:check`             | Full audit, then `npm outdated` (monthly; exit 1 = something to review)             |
+| `npm run typecheck`              | TypeScript check of every `// @ts-check` file (no emit)                             |
+| `npm run format:check`           | Prettier check (`npm run format` to fix)                                            |
+| `npm run e2e`                    | Playwright (Chromium; 375 to 1440 px; axe), local only                              |
+| `npm run e2e:record`             | Re-record the e2e fixtures from the live APIs                                       |
+| `npm run screenshots`            | Retake `docs/screenshots/*.png` and the Open Graph image `public/og.png`            |
+| `node scripts/fetch-data.mjs`    | Fetch news feeds and squads into `public/data/`                                     |
+| `node scripts/build-archive.mjs` | Build the historical archive from ESPN into `public/data/archive/` (once; see Data) |
+| `npm run check`                  | Lint, typecheck, unit tests, build and format check                                 |
+| `npm run smoke`                  | Check the live site's build and data files (CI runs it after each push)             |
 
 Before every commit: `npm run check`.
 
@@ -248,6 +260,26 @@ de-duplicates, tags each story with clubs and players, and writes three same-ori
   id, matched inside each club by strict name rules only (full name, surname, last word of FPL's surname, or FPL's
   short name, each unique in both squads). A player without a match has no entry, so the site shows his minutes as
   unavailable rather than 0 (547 of 603 matched on 2026-11-20).
+
+- `data/archive/index.json` and `data/archive/<year>.json` (the Archive page; **built once, never in the 4-hourly run**,
+  see below): one file per completed season (15 to 18 KB, about 4.4 KB gzipped), holding ESPN's table, the 380 results, top
+  scorers and assisters where they passed a check, and the season's own `coverage` and `flags`; the index lists the
+  seasons with each club's finish in each (so a club's history needs no season files).
+
+**The archive.** `scripts/build-archive.mjs` builds it from ESPN: per season the final table
+(`standings?season=`), twelve months of the scoreboard (with `limit=200`; a month that fills the limit is refused),
+the club schedules only when the scoreboard lacks matches (each must agree with the scoreboard wherever both have a
+match), and ESPN's goals and assists leaders. A full build is 336 requests in about 4 s (plus 20 per season that needs
+a schedule fill). The rules come from the coverage audit in `PLAN.md` (Version 4, Phase 6): full-time events only,
+one per home and away pair (ESPN sometimes lists a match twice under two season slugs, and keeps stale postponed
+copies of replayed fixtures), and ESPN's table shown as given with a flag wherever the results or the points do not add
+up to it. **Not archived:** team statistics (possession is 0 in 23 of 24 seasons and the rest disagrees with a second
+source), matchweek numbers (ESPN has none for past seasons), expected goals, and seasons before 2002-03. A leaders list
+is kept only if no player has more goals than a season has games and the top scorer agrees with the Golden Boot list
+(wrong in 2006-07 and 2011-12, empty for 2020-21). The regular run only _carries over_: it takes the season files already
+in `archive-data/` or `public/data/archive/`, else the ones the live site serves, and lists any it cannot get as
+`missing`; it never rebuilds them. `ARCHIVE_BUILD=missing` (a manual pipeline) builds the absent seasons.
+Validated by `validateArchiveSeason` and `validateArchiveIndex` before anything is written.
 
 `meta.json` also carries `status` (`ok` or `degraded`) and `problems`. A failed feed or squad is recorded there
 (error codes only; IP addresses are removed) and the run still deploys. Below a floor (fewer than half the feeds, or

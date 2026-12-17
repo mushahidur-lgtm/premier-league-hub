@@ -1,6 +1,7 @@
 // Answers every request the site makes from recorded fixtures, and pins the clock to the time they
 // were recorded, so countdowns, "updated 3h ago" and news staleness behave the same on any day.
 import { readFileSync } from "node:fs";
+import { FIXTURE_SEASONS, fixtureIndex } from "./archive-fixture.js";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const load = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -69,6 +70,13 @@ export async function mockAll(page, { fail } = {}) {
       return route.abort();
     },
   );
+  // The archive: an index and three synthetic seasons (2025, 2009 with notes, 2002 with rejected scorers).
+  await page.route(/\/data\/archive\/(index|\d{4})\.json/, (route) => {
+    const name = /archive\/(index|\d{4})\.json/.exec(route.request().url())[1];
+    if (name === "index") return route.fulfill(json(JSON.stringify(fixtureIndex())));
+    const make = FIXTURE_SEASONS[name];
+    return make ? route.fulfill(json(JSON.stringify(make()))) : route.fulfill(json("{}", 404));
+  });
   await page.route(/\/data\/(news|meta|league|stats|fpl)\.json/, (route) =>
     route.fulfill(json(load(/(news|meta|league|stats|fpl)\.json/.exec(route.request().url())[0]))),
   );

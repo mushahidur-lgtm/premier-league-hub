@@ -646,6 +646,11 @@ export default function StatsPage({ route, myClub }) {
       <div>
         <h1 className="page-title">Statistics</h1>
         <p className="mt-1 text-muted">Competition: Premier League. Cups and European matches aren’t in this data.</p>
+        <p>
+          <a href="#/archive" className="inline-flex min-h-11 items-center font-semibold text-accent underline">
+            Past seasons: the archive since 2002-03
+          </a>
+        </p>
       </div>
       <nav aria-label="Statistics views" className="flex flex-wrap gap-1 border-b border-line">
         {VIEWS.map(([key, label]) => (

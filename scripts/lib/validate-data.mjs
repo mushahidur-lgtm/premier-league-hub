@@ -120,6 +120,22 @@ export function validateMeta(meta) {
       (b.gaps === undefined || isCount(b.gaps));
     if (!ok) p.push(`${name} summary malformed`);
   }
+  const a = meta.archive;
+  const years = (/** @type {any} */ l) => Array.isArray(l) && l.every((y) => Number.isInteger(y) && y >= 2002);
+  if (
+    a !== undefined &&
+    !(
+      isObj(a) &&
+      isIsoOrNull(a.asOf) &&
+      isCount(a.seasons) &&
+      years(a.carriedOver) &&
+      years(a.built) &&
+      years(a.missing) &&
+      Array.isArray(a.problems) &&
+      a.problems.every(isText)
+    )
+  )
+    p.push("archive summary malformed");
   const f = meta.fpl;
   if (f !== undefined && !(isObj(f) && isIsoOrNull(f.asOf) && typeof f.carriedOver === "boolean" && isCount(f.players)))
     p.push("fpl summary malformed");
@@ -375,5 +391,151 @@ export function validateFpl(fpl, { clubSlugs }) {
     }
   const text = JSON.stringify(fpl);
   if (ADDRESS.test(text)) p.push("fpl.json contains an IP address");
+  return p;
+}
+
+/** The leader statuses a season file may carry. */
+const LEADER_STATUS = new Set(["checked", "unchecked", "rejected", "none"]);
+
+/** @param {unknown} v @param {number} max */
+const inRange = (v, max) => Number.isInteger(v) && /** @type {number} */ (v) >= 0 && /** @type {number} */ (v) < max;
+
+/**
+ * One archive season file (archive/<year>.json). Checks shape and the arithmetic that must hold (380 results, 20
+ * clubs, goals non-negative integers, every index in range), never the football: disagreements with ESPN's table are
+ * `flags`, not failures.
+ * @param {any} f
+ * @returns {string[]}
+ */
+export function validateArchiveSeason(f) {
+  const p = [];
+  if (!isObj(f)) return ["season file is not an object"];
+  if (f.version !== 1) p.push("version is not 1");
+  if (!Number.isInteger(f.year) || f.year < 2002 || f.year > 2100) p.push("year out of range");
+  if (typeof f.label !== "string" || !/^\d{4}-\d{2}$/.test(f.label)) p.push("label malformed");
+  if (!isIso(f.builtAt)) p.push("builtAt is not a date");
+  if (!Array.isArray(f.clubs) || f.clubs.length !== 20) return [...p, "clubs is not 20 clubs"];
+  const ids = new Set();
+  for (const c of f.clubs) {
+    if (!isObj(c) || !/^\d+$/.test(c.id) || !isText(c.name) || !c.name || !isText(c.short) || !isText(c.abbr)) {
+      p.push("a club is malformed");
+      break;
+    }
+    ids.add(c.id);
+  }
+  if (ids.size !== 20) p.push("club ids are not unique");
+  const tableOk =
+    Array.isArray(f.table) &&
+    f.table.length === 20 &&
+    f.table.every(
+      (/** @type {any} */ r) =>
+        isObj(r) &&
+        inRange(r.club, 20) &&
+        ["pos", "gp", "w", "d", "l", "gf", "ga", "pts", "ded"].every((k) => isCount(r[k])),
+    ) &&
+    new Set(f.table.map((/** @type {any} */ r) => r.club)).size === 20;
+  if (!tableOk) p.push("table malformed");
+  const resultsOk =
+    Array.isArray(f.results) &&
+    f.results.length === 380 &&
+    f.results.every(
+      (/** @type {any} */ r) =>
+        Array.isArray(r) &&
+        r.length === 5 &&
+        isIso(r[0]) &&
+        inRange(r[1], 20) &&
+        inRange(r[2], 20) &&
+        r[1] !== r[2] &&
+        isCount(r[3]) &&
+        isCount(r[4]),
+    ) &&
+    new Set(f.results.map((/** @type {any} */ r) => `${r[1]}>${r[2]}`)).size === 380;
+  if (!resultsOk) p.push("results is not 380 distinct matches");
+  if (f.leaders !== null) {
+    const list = (/** @type {any} */ l) =>
+      Array.isArray(l) &&
+      l.length <= 50 &&
+      l.every(
+        (/** @type {any} */ x) =>
+          isObj(x) &&
+          /^\d+$/.test(x.id) &&
+          isText(x.name) &&
+          (x.club === null || inRange(x.club, 20)) &&
+          isCount(x.value) &&
+          (x.apps === null || isCount(x.apps)),
+      );
+    if (!(isObj(f.leaders) && list(f.leaders.goals) && list(f.leaders.assists))) p.push("leaders malformed");
+  }
+  const c = f.coverage;
+  if (!(
+    isObj(c) &&
+    c.expected === 380 &&
+    c.results === 380 &&
+    isCount(c.fromSchedules) &&
+    isObj(c.ignored) &&
+    Object.values(c.ignored).every(isCount) &&
+    isCount(c.conflicts) &&
+    typeof c.tableAgrees === "boolean" &&
+    LEADER_STATUS.has(c.leaders) &&
+    (c.leadersNote === null || isText(c.leadersNote))
+  ))
+    p.push("coverage malformed");
+  if (!(
+    Array.isArray(f.flags) &&
+    f.flags.length <= 100 &&
+    f.flags.every(
+      (/** @type {any} */ x) =>
+        isObj(x) && inRange(x.club, 20) && ["results", "points"].includes(x.kind) && isText(x.text),
+    )
+  ))
+    p.push("flags malformed");
+  const text = JSON.stringify(f);
+  if (ADDRESS.test(text)) p.push("season file contains an IP address");
+  if (SECRET.test(text)) p.push("season file contains something that looks like a credential");
+  return p;
+}
+
+/**
+ * archive/index.json: the seasons present, their coverage, and every club's finish in each (club id, position,
+ * points).
+ * @param {any} idx
+ * @returns {string[]}
+ */
+export function validateArchiveIndex(idx) {
+  const p = [];
+  if (!isObj(idx)) return ["archive index is not an object"];
+  if (idx.version !== 1) p.push("version is not 1");
+  if (!isIso(idx.generatedAt)) p.push("generatedAt is not a date");
+  if (!isObj(idx.clubs) || !Object.entries(idx.clubs).every(([k, v]) => /^\d+$/.test(k) && isText(v)))
+    p.push("clubs malformed");
+  if (!Array.isArray(idx.seasons)) return [...p, "seasons is not a list"];
+  const years = new Set();
+  for (const s of idx.seasons) {
+    const ok =
+      isObj(s) &&
+      Number.isInteger(s.year) &&
+      s.year >= 2002 &&
+      !years.has(s.year) &&
+      typeof s.label === "string" &&
+      isIso(s.builtAt) &&
+      /^\d+$/.test(s.champion) &&
+      s.results === 380 &&
+      isCount(s.fromSchedules) &&
+      isCount(s.flags) &&
+      typeof s.tableAgrees === "boolean" &&
+      LEADER_STATUS.has(s.leaders) &&
+      Array.isArray(s.finish) &&
+      s.finish.length === 20 &&
+      s.finish.every(
+        (/** @type {any} */ r) => Array.isArray(r) && /^\d+$/.test(r[0]) && isCount(r[1]) && isCount(r[2]),
+      );
+    if (!ok) {
+      p.push("a season entry is malformed");
+      break;
+    }
+    years.add(s.year);
+  }
+  const text = JSON.stringify(idx);
+  if (ADDRESS.test(text)) p.push("archive index contains an IP address");
   return p;
 }

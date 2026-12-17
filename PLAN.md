@@ -1270,10 +1270,91 @@ which is a limit of that browser, not seen in Chromium. Real phones are still un
 
 #### Phase 6: archive (goal 6)
 
-- [ ] First: full coverage audit per season (results counts, statistics fields), compared with a named reference
-- [ ] One compact file per season, built once and carried over; club names and ids come from ESPN's data, not
+- [x] First: full coverage audit per season (results counts, statistics fields), compared with a named reference
+- [x] One compact file per season, built once and carried over; club names and ids come from ESPN's data, not
       `clubs.js` (the `no-club-names` test)
-- [ ] **Decide with the owner:** completed seasons carried over from the live site, or committed to the repo
+- [x] Archive UI (`#/archive`), validators, smoke, status entry, unit/component/e2e tests with axe, README, screenshots
+- [ ] **Decide with the owner:** completed seasons carried over from the live site, or committed to the repo (options
+      and numbers under "Owner decision" below; the carry-over mechanism is built, no season file is committed)
+
+**Coverage audit (2026-12-16, before building).** Every number below was measured by a script that fetched all 24
+completed seasons (2002-03 to 2025-26): 24 standings, 288 scoreboard months, 480 club statistics, 24 leader lists, 40
+club schedules. Scripts: `audit.mjs`, `audit2.mjs`, `statcmp.mjs`, `sched.mjs` in the shared notes folder (not in the
+repo). **Reference sources:** football-data.co.uk `mmz4281/<yy><yy>/E0.csv` (every fixture, score, shots, corners,
+fouls and cards; used for checking only, nothing from it is stored or shown) and Wikipedia "Premier League Golden
+Boot" (top scorer per season). Neither is an official source; where ESPN and a reference agree, two unrelated
+datasets agree, which is evidence but not proof.
+
+| What                        | Result                                                                                                                                                                                                                                                                                                                                                                                                         | Verdict                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Final tables                | ESPN standings `?season=` for 2002-03 to 2025-26: 20 clubs, 38 played each. Games played, goals for and against agree with the reference in all 24 seasons; points agree except where ESPN deducted them (below)                                                                                                                                                                                               | Use ESPN's table and points as given                                                   |
+| Results, 2008-09 to 2025-26 | Scoreboard months give exactly 380 full-time matches with the reference's score in every one (except 2009-10, below); a table built from the results equals ESPN's in every club                                                                                                                                                                                                                               | Verified, complete                                                                     |
+| Results, 2002-03            | 380 of 380, but **2 scores differ** from the reference (Fulham 2-1 listed 1-1, Birmingham 2-0 listed 1-0). ESPN's own table agrees with the reference, so 4 clubs' results do not add up to the table. 51 postponed entries are duplicates                                                                                                                                                                     | Flag the 4 clubs and the 2 fixtures                                                    |
+| Results, 2003-04            | At the first fetch (2026-12-16) the scoreboard returned **16 empty event shells** (`{}`, per-day requests too): 364 of 380. **A few hours later the same requests were complete**, so this is intermittent. The club schedule endpoint always had all 380; merged in, all 380 equal the reference and the table agrees                                                                                         | The builder fills from club schedules whenever fewer than 380 are found                |
+| Results, 2004-05            | 1 empty shell at the first fetch (Portsmouth 0-1 Bolton, 2004-11-27), complete later; filled from the schedule it equals the reference                                                                                                                                                                                                                                                                         | Same                                                                                   |
+| Results, 2005-06 to 2007-08 | 380 full-time; 114, 10 and 9 postponed/abandoned entries are stale copies of fixtures that were replayed                                                                                                                                                                                                                                                                                                       | Keep full-time only, one per home/away pair                                            |
+| Results, 2009-10            | 737 events: ESPN labels 357 of the 380 matches twice (once under a 2013-14 season slug, with a different event id)                                                                                                                                                                                                                                                                                             | De-duplicate by home/away pair, prefer the right season                                |
+| Point deductions            | Everton 2023-24 (-8) and Nottingham Forest (-4) are in ESPN's `deductions`. **Portsmouth 2009-10: ESPN 19 points, 28 from W/D, `deductions` 0** (a 9-point deduction ESPN does not record)                                                                                                                                                                                                                     | Show ESPN's points, flag the gap, never recompute                                      |
+| Matchweek numbers           | None in ESPN for any past season                                                                                                                                                                                                                                                                                                                                                                               | No gameweek filter in the archive; browse by month                                     |
+| Team statistics (core API)  | Possession is 0 in 23 of 24 seasons, expected goals in all 24; passes, tackles, interceptions 0 in 2002-07 and partly 2021-23; corners 0 in 2002, 2003, 2007, 2012-19, 2025. Where non-zero they **disagree with the reference** (shots exact in 0 of 20 clubs for 2006-12, cards off in 2006, 2007, 2011), and `totalGoals` disagrees with ESPN's own table in 2002, 2003 and 2007 (Man Utd 2007-08: 49 v 80) | **Not archived.** The club view uses figures derived from the verified results instead |
+| Player leaders              | `/statistics?season=` returns 50 scorers and 50 assisters with names and clubs. Top scorer agrees with the Golden Boot list in 21 seasons. **Wrong in 2006-07** (Drogba 60 goals) and **2011-12** (van Persie 13, real 30); **empty for 2020-21** (retried). The rest of each list, and every assist list, has no reference                                                                                    | Archive 21 seasons, top scorer cross-checked, rest labelled                            |
+| xG, per-90, ratings         | Not in any past season                                                                                                                                                                                                                                                                                                                                                                                         | Not offered                                                                            |
+
+**Decisions from the audit.** Archive range 2002-03 to 2025-26 (24 seasons; earlier seasons have no standings). Per
+season: ESPN's table, the results (full-time only), club summaries derived from the results, and leaders where the
+check passes. Each file carries its own `coverage` (counts, what was filled, what was flagged). Requests for a full
+backfill: 24 x (1 table + 12 months + 1 leaders) + 40 schedules = about 380, not the roughly 1,000 first estimated,
+because club statistics are dropped.
+
+**Built and checked (2026-12-16).** Files built from the live ESPN responses for all 24 seasons: 9,118 of 9,120 results
+equal the reference (the 2 are the 2002-03 scores above, flagged in that season's file). The 2003-04 and 2004-05 fill
+was checked by replaying the audit-time responses with the shells (16 and 1 matches filled from live club schedules):
+380 of 380 equal the reference and the table agrees (0 flags). 22 seasons have 0 flags; 2002-03 has 4 (clubs whose
+results do not add up to ESPN's table) and 2009-10 has 1 (Portsmouth's 9 points). Leaders pass for 21 seasons, rejected
+for 2006-07 and 2011-12, none for 2020-21. A full build: 336 requests in 3.9 s, 433 KB raw / about 80 KB gzipped in all
+(a season file 15-18 KB, about 4.4 KB gzipped; index 11.8 KB, 2.8 KB gzipped).
+
+- **Rules, as code** (`scripts/lib/archive.mjs`): skip empty shells; full-time only; both clubs in that season's
+  table; one event per home and away pair, preferring the right season slug; short season filled from the 20 club
+  schedules with identical scores required on the overlap; reconcile results and points with ESPN's table into
+  `flags`; a leaders list needs goals <= 38 and, where a Golden Boot winner is known (`SCORER_REFERENCE`, Wikipedia
+  read 2026-12-16), the same top scorer. Months are requested with `limit=200` and refused if one fills it (the app's
+  own `URLS.scoreboardMonth` uses 100; December 2009 alone has 108 events, harmless for the current season only).
+- **Pipeline:** `scripts/build-archive.mjs` (the builder; also `ARCHIVE_BUILD=missing` in `fetch-data.mjs`) and a
+  carry-over in `fetch-data.mjs` (local `archive-data/` or `public/data/archive/`, else the live site; a season it
+  cannot get is `missing`, never rebuilt; never stops the news deploy). `meta.json` has an `archive` summary; the
+  status page lists it once there is something to report (no fault is shown before the first build); smoke checks
+  `archive/index.json` (a warning, not an error, while it was never built). `public/data/archive/` is git-ignored.
+- **UI:** `ArchivePage.jsx` (lazy, 4.7 KB gzipped; main chunk 104.4 KB, budget 150), reached from Table and
+  Statistics. Table (ESPN's points, deductions marked, flags listed), Results (by month; club; club against a rival,
+  loaded from the season's file only), Clubs (figures worked out from the results, finish in every season from the
+  index), Top scorers (status in words; club is the player's latest that season). Coverage line per season and a
+  panel for all seasons with what is left out. Season files and the index are in `NEVER_SAVED` (not in localStorage).
+- **Not done / not checked:** results do not link to the match centre (not checked whether ESPN's match summary works
+  for 2002-era event ids; the 2009-10 duplicates have two ids); the carry-over from the live site was exercised only
+  with fakes (there is no archive live yet) and its timing was measured with 25 fetches of `stats.json` (161 KB each,
+  4 at a time: 0.7 s); crests of clubs that left the league may be missing from ESPN's CDN (hidden, empty alt);
+  kick-off times are not shown; assists and all but the top scorer were not cross-checked; no real-phone check.
+
+**Owner decision: where do completed seasons live?** Built once, then either:
+
+- **A. Carried over from the live site.** Needs one manual pipeline run with `ARCHIVE_BUILD=missing` set (about 5 to
+  10 s more than a normal 45 s run, one run, no `.gitlab-ci.yml` change). After that every scheduled run fetches 25
+  small files from its own Pages site: about 1 to 2 s, so about 6 CI minutes a month at 183 scheduled runs (about 2 % of the 300 budget), 25
+  extra requests per run. Nothing in the repo. **Weakness:** a ratchet. If a run cannot fetch a season (after two
+  tries) the deploy leaves it out, the live copy is replaced, and it is gone until someone runs the manual build again
+  (about a minute); the status page then shows "Seasons not carried over".
+- **B. Committed to the repo** (`archive-data/`, built with `node scripts/build-archive.mjs --out=archive-data`;
+  `public/data/` stays git-ignored). 433 KB in git (about 80 KB compressed), about 25 files. No runtime fetch, no CI
+  cost, no ratchet, every change reviewable, works offline for the build. **Costs:** a CLAUDE.md rule changes (generated
+  data is not otherwise committed), corrections mean a rebuild and a commit, and ESPN-derived data (unofficial, no reuse
+  licence checked) is then also in the public repo and its GitHub mirror, though the site publishes the same data either way.
+- Both are implemented (the carry-over reads `archive-data/` first). **Recommendation: B**, for reliability and zero CI
+  cost; choose A only to keep ESPN-derived files out of the repo. Nothing is committed until the owner decides.
+
+**Phase 6 outcome:** archive built, tested and documented; waiting on the owner decision above. Next recommended:
+**Phase 7 (advanced player comparison)**, whose season-over-season part can use the archive's `leaders` for 21 seasons
+(top scorer only is cross-checked) but not team statistics.
 
 #### Phase 7: comparison (goal 7)
 

@@ -34,6 +34,7 @@ npm test                      # vitest run (tests/unit)
 npm run typecheck             # tsc over every `// @ts-check` file (strictNullChecks on)
 npm run lint                  # eslint .
 npm run format                # prettier --write .  (format:check verifies)
+node scripts/build-archive.mjs # builds public/data/archive/ once (never in the 4-hourly run)
 node scripts/fetch-data.mjs   # writes public/data/news.json, meta.json, league.json
 npm run check                 # lint, typecheck, tests, build and format check
 npm run smoke                 # checks the live site's build and data files
@@ -43,7 +44,7 @@ Before every commit: `npm run check`.
 
 ## Conventions
 
-- Hash routing (`#/?home=mine|league`, `#/matches?gw=`, `#/matches?view=date&date=&span=&show=&who=&club=`, `#/table`, `#/clubs`, `#/status`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/fpl?view=players|squad|planner|captain|chips|assistant|fixtures|insights|compare&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=&type=`),
+- Hash routing (`#/?home=mine|league`, `#/matches?gw=`, `#/matches?view=date&date=&span=&show=&who=&club=`, `#/table`, `#/clubs`, `#/status`, `#/club/<slug>`, `#/match/<event-id>`, `#/player/<espn-id>`, `#/compare?a=&b=`, `#/stats?view=&season=&club=&player=&metric=&per=`, `#/archive?season=&view=table|results|clubs|leaders&club=&vs=`, `#/fpl?view=players|squad|planner|captain|chips|assistant|fixtures|insights|compare&pos=&club=&max=&sort=&out=&bank=&paid=&gws=&doubtful=&a=&b=`, `#/search?q=&type=`),
   parsed in `src/lib/route.js`.
 - Vite `base` comes from `BASE` in `src/config/site.js` (change it if the project is renamed).
 - Everything club-specific lives in `src/config/clubs.js` (ESPN id, slug, short name, colours, feeds). Nothing else in
@@ -94,7 +95,10 @@ Before every commit: `npm run check`.
   the feeds, 100 stories) stops the run so the live site keeps its data.
 - Checked ESPN endpoints for later phases: athlete bio `site.web.api.espn.com/apis/common/v3/sports/soccer/eng.1/athletes/<id>`
   and `…/gamelog` (CORS OK); `…/stats` returns 404; `site.web.api…/eng.1/statistics` has goals/assists leaders only.
-- `public/data/*.json` is generated in CI and git-ignored.
+- `public/data/archive/` (index + one file per completed season, from `scripts/build-archive.mjs`) is built once and only
+  carried over by the regular run (from `archive-data/`, `public/data/archive/` or the live site); club names and ids in
+  it come from ESPN, not `clubs.js`. ESPN team statistics are not archived (missing or wrong for past seasons).
+- `public/data/*.json` and `public/data/archive/` are generated and git-ignored.
 
 ## CI (GitLab)
 

@@ -26,6 +26,7 @@ const SearchPage = lazyRetry(() => import("./components/SearchPage.jsx"));
 const PlayerPage = lazyRetry(() => import("./components/PlayerPage.jsx"));
 const ComparePage = lazyRetry(() => import("./components/ComparePage.jsx"));
 const StatsPage = lazyRetry(() => import("./components/StatsPage.jsx"));
+const ArchivePage = lazyRetry(() => import("./components/ArchivePage.jsx"));
 const FplPage = lazyRetry(() => import("./components/FplPage.jsx"));
 const MatchdayPage = lazyRetry(() => import("./components/MatchdayPage.jsx"));
 const StatusPage = lazyRetry(() => import("./components/StatusPage.jsx"));
@@ -91,7 +92,7 @@ function ThemeButton() {
 const NAV = [
   { label: "Home", href: "#/", on: (r) => r.name === "home" && "page" },
   { label: "Matches", href: "#/matches", on: (r) => (r.name === "matches" ? "page" : r.name === "match") },
-  { label: "Table", href: "#/table", on: (r) => r.name === "table" && "page" },
+  { label: "Table", href: "#/table", on: (r) => (r.name === "table" ? "page" : r.name === "archive") },
   { label: "Clubs", href: "#/clubs", on: (r) => (r.name === "clubs" ? "page" : r.name === "club") },
   {
     label: "Players",
@@ -293,6 +294,8 @@ function Page({ route, myClub }) {
       return <ComparePage a={route.a} b={route.b} />;
     case "stats":
       return <StatsPage route={route} myClub={myClub} />;
+    case "archive":
+      return <ArchivePage route={route} />;
     case "fpl":
       return <FplPage route={route} />;
     case "status":

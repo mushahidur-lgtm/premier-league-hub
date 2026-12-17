@@ -38,6 +38,7 @@ const STATS_PARTS = /** @type {const} */ (["current", "previous", "players"]);
  *   league: Block | null,
  *   stats: (Block & { gaps: number | null }) | null,
  *   fpl: { asOf: Date | null, carriedOver: boolean, players: number | null } | null,
+ *   archive: { asOf: Date | null, seasons: number | null, missing: number, problems: number } | null,
  * }} StatusData
  */
 
@@ -88,6 +89,14 @@ export function parseStatus(json) {
     stats: stats && { ...stats, gaps: count(m.stats.gaps) },
     fpl: isObj(m.fpl)
       ? { asOf: toDate(m.fpl.asOf), carriedOver: m.fpl.carriedOver === true, players: count(m.fpl.players) }
+      : null,
+    archive: isObj(m.archive)
+      ? {
+          asOf: toDate(m.archive.asOf),
+          seasons: count(m.archive.seasons),
+          missing: Array.isArray(m.archive.missing) ? m.archive.missing.length : 0,
+          problems: Array.isArray(m.archive.problems) ? m.archive.problems.length : 0,
+        }
       : null,
   };
 }
@@ -181,7 +190,7 @@ export function buildStatus(s, { now = Date.now(), staleAfter }) {
     (s.rosters != null && c.rostersOk != null && c.rostersOk < s.rosters);
   const gaps = (s.stats?.gaps ?? 0) > 0;
 
-  return [
+  const list = [
     dataset({
       id: "news",
       title: "News headlines",
@@ -239,4 +248,38 @@ export function buildStatus(s, { now = Date.now(), staleAfter }) {
       facts: gaps ? fact("Club seasons without figures", s.stats?.gaps ?? null) : [],
     }),
   ];
+  // Shown once there is something to report: before the first archive is built, there is no fault to show.
+  if (s.archive && (s.archive.seasons || s.archive.missing || s.archive.problems)) {
+    list.push(
+      dataset({
+        id: "archive",
+        title: "Historical archive",
+        provider: "ESPN",
+        affects: "The Archive: tables, results and top scorers of completed seasons from 2002-03.",
+        // Built once and carried over, so its age is not a fault: only a season that could not be carried over is.
+        parts: s.archive
+          ? [
+              judge(
+                {
+                  id: "seasons",
+                  label: "Completed seasons",
+                  at: s.archive.asOf,
+                  missing: !s.archive.seasons,
+                  short: s.archive.missing > 0,
+                },
+                now,
+                Infinity,
+              ),
+            ]
+          : [],
+        facts: s.archive?.seasons
+          ? [
+              ...fact("Seasons", s.archive.seasons),
+              ...(s.archive.missing ? fact("Seasons not carried over", s.archive.missing) : []),
+            ]
+          : [],
+      }),
+    );
+  }
+  return list;
 }

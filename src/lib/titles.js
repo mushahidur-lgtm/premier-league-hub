@@ -35,6 +35,10 @@ export function titleFor(route, ctx = {}) {
       return ctx.compareNames?.length === 2
         ? `${ctx.compareNames[0]} v ${ctx.compareNames[1]} · Compare players · ${SITE_NAME}`
         : `Compare players · ${SITE_NAME}`;
+    case "archive":
+      return route.season
+        ? `${route.season}-${String((route.season + 1) % 100).padStart(2, "0")} season · Archive · ${SITE_NAME}`
+        : `Archive: past seasons · ${SITE_NAME}`;
     case "stats":
       return `Statistics · ${SITE_NAME}`;
     case "fpl":

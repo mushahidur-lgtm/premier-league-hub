@@ -8,12 +8,14 @@ import { isDayKey } from "./fixtures.js";
  *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
  *   | { name: "stats", view: StatsView, season: number | null, clubs: string[], player: string | null,
  *       metric: string | null, per: boolean }
+ *   | { name: "archive", season: number | null, view: ArchiveView, club: string | null, vs: string | null }
  *   | { name: "fpl" } & FplRoute
  *   | { name: "search", query: string, type?: SearchType } | { name: "not-found", path: string }} Route
  * @typedef {{ view: "date", date: string | null, weekend: boolean, show: DayShow, who: DayWho,
  *   club: string | null }} DateRoute `date` null means today, so the link keeps meaning "today".
  * @typedef {"all" | "live" | "upcoming" | "awaiting" | "completed" | "postponed"} DayShow
  * @typedef {"all" | "followed" | "pinned"} DayWho
+ * @typedef {"table" | "results" | "clubs" | "leaders"} ArchiveView
  * @typedef {"teams" | "players" | "progression"} StatsView
  * @typedef {"clubs" | "players" | "fixtures" | "stories"} SearchType
  * @typedef {{ view: FplView, pos: string | null, club: string | null,
@@ -38,6 +40,9 @@ export const FPL_VIEWS = [
   "insights",
   "compare",
 ];
+
+/** @type {ArchiveView[]} */
+export const ARCHIVE_VIEWS = ["table", "results", "clubs", "leaders"];
 
 /** @type {SearchType[]} */
 export const SEARCH_TYPES = ["clubs", "players", "fixtures", "stories"];
@@ -104,6 +109,24 @@ export function parseHash(hash) {
     const q = new URLSearchParams(queryPart);
     const id = (/** @type {string | null} */ v) => (v && /^\d+$/.test(v) ? v : null);
     return { name: "compare", a: id(q.get("a")), b: id(q.get("b")) };
+  }
+  if (parts[0] === "archive" && parts.length === 1) {
+    const q = new URLSearchParams(queryPart);
+    const season = q.get("season") ?? "";
+    const view = q.get("view");
+    const id = (/** @type {string} */ k) => {
+      const v = q.get(k) ?? "";
+      return DIGITS.test(v) && v.length <= 8 ? v : null;
+    };
+    const club = id("club");
+    return {
+      name: "archive",
+      season: YEAR.test(season) ? Number(season) : null,
+      view: ARCHIVE_VIEWS.find((v) => v === view) ?? "table",
+      club,
+      // A rival only means something next to a club.
+      vs: club ? id("vs") : null,
+    };
   }
   if (parts[0] === "stats" && parts.length === 1) {
     const q = new URLSearchParams(queryPart);
@@ -230,6 +253,14 @@ export function toHash(route) {
       if (route.a) q.set("a", route.a);
       if (route.b) q.set("b", route.b);
       return q.size ? `#/compare?${q}` : "#/compare";
+    }
+    case "archive": {
+      const q = new URLSearchParams();
+      if (route.season) q.set("season", String(route.season));
+      if (route.view && route.view !== "table") q.set("view", route.view);
+      if (route.club) q.set("club", route.club);
+      if (route.club && route.vs) q.set("vs", route.vs);
+      return q.size ? `#/archive?${q}` : "#/archive";
     }
     case "stats": {
       const q = new URLSearchParams();

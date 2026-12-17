@@ -235,6 +235,22 @@ test("data status", async ({ page }, info) => {
   await page.screenshot({ path: `${OUT}/data-status-mobile.png` });
 });
 
+test("archive", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop");
+  // Invented clubs and players (tests/e2e/archive-fixture.js): no ESPN season data is committed with the pictures.
+  await page.goto("./#/archive?season=2009");
+  await page.getByRole("table", { name: /2009-10 Premier League final table/ }).waitFor();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/archive-table.png`, fullPage: true });
+  await page.goto("./#/archive?season=2009&view=clubs&club=9003");
+  await page.getByRole("heading", { name: "Worked out from the results" }).waitFor();
+  await page.screenshot({ path: `${OUT}/archive-club.png` });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("./#/archive?season=2025&view=results&club=9003");
+  await page.getByText(/^38 matches\./).waitFor();
+  await page.screenshot({ path: `${OUT}/archive-results-mobile.png` });
+});
+
 test.describe("offline", () => {
   test.use({ serviceWorkers: "allow" });
 

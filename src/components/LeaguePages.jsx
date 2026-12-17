@@ -24,6 +24,11 @@ export function TablePage({ myClub }) {
           </>
         )}
       </Section>
+      <p>
+        <a href="#/archive" className="inline-flex min-h-11 items-center font-semibold text-accent underline">
+          Past seasons: tables, results and top scorers since 2002-03
+        </a>
+      </p>
     </div>
   );
 }

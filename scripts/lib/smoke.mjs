@@ -7,7 +7,15 @@
  * A warning means degraded but usable: the site works and says so on #/status.
  */
 import { CLUBS } from "../../src/config/clubs.js";
-import { MIN_ITEMS, validateFpl, validateLeague, validateMeta, validateNews, validateStats } from "./validate-data.mjs";
+import {
+  MIN_ITEMS,
+  validateArchiveIndex,
+  validateFpl,
+  validateLeague,
+  validateMeta,
+  validateNews,
+  validateStats,
+} from "./validate-data.mjs";
 
 /** The data files a deploy serves, with the list each must not leave empty. */
 export const DATA_FILES = /** @type {const} */ ({
@@ -16,6 +24,7 @@ export const DATA_FILES = /** @type {const} */ ({
   "league.json": "fixtures",
   "stats.json": "seasons",
   "fpl.json": "players",
+  "archive/index.json": "seasons",
 });
 
 /**
@@ -26,6 +35,7 @@ const OPTIONAL = /** @type {Record<string, string>} */ ({
   "league.json": "league",
   "stats.json": "stats",
   "fpl.json": "fpl",
+  "archive/index.json": "archive",
 });
 
 const clubSlugs = new Set(CLUBS.map((c) => c.slug));
@@ -36,6 +46,7 @@ const VALIDATORS = {
   "league.json": (d) => validateLeague(d, { clubSlugs }),
   "stats.json": (d) => validateStats(d, { clubSlugs }),
   "fpl.json": (d) => validateFpl(d, { clubSlugs }),
+  "archive/index.json": validateArchiveIndex,
 };
 
 const HOUR = 3600e3;

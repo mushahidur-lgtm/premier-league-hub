@@ -9,7 +9,7 @@
  * removed). The run exits non-zero, writing nothing, when fewer than half the feeds work, too few stories
  * survive, or the output fails validation: the `pages` job then fails and GitLab keeps the site that is live.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { CLUBS, LEAGUE_FEEDS, OUTLETS } from "../src/config/clubs.js";
@@ -24,13 +24,18 @@ import {
   validateFpl,
   validateNews,
   validateStats,
+  validateArchiveIndex,
+  validateArchiveSeason,
 } from "./lib/validate-data.mjs";
+import { buildIndex, seasonFile } from "./lib/archive.mjs";
+import { buildArchive, carryOverArchive } from "./lib/archive-build.mjs";
 import { buildFpl } from "./lib/fpl.mjs";
 import { buildLeague, carryOver } from "./lib/league.mjs";
 import { buildStats, carryOverStats, rosterStats, withFpl } from "./lib/stats.mjs";
 import { SITE_URL } from "../src/config/site.js";
 
-const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "data");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OUT_DIR = join(ROOT, "public", "data");
 const TIMEOUT_MS = 15_000;
 const CONCURRENCY = 6;
 const USER_AGENT = "premier-league-hub/1.0 (unofficial fan site; news pipeline)";
@@ -122,6 +127,7 @@ async function main() {
     minutes: league.file?.minutes ?? null,
     bootstrap: league.bootstrap,
   });
+  const archive = await archiveData(now);
   const fpl = await fplData(
     now,
     league,
@@ -172,6 +178,7 @@ async function main() {
           problems: stats.problems,
         }
       : { missing: ["current", "previous", "players"], carriedOver: [], asOf: null, problems: stats.problems },
+    archive: archive.summary,
     fpl: fpl.file
       ? {
           asOf: fpl.file.asOf,
@@ -214,6 +221,11 @@ async function main() {
   if (league.file) await writeFile(join(OUT_DIR, "league.json"), JSON.stringify(league.file));
   if (stats.file) await writeFile(join(OUT_DIR, "stats.json"), JSON.stringify(stats.file));
   if (fpl.file) await writeFile(join(OUT_DIR, "fpl.json"), JSON.stringify(fpl.file));
+  await writeArchive(archive);
+  console.log(
+    `archive: ${archive.summary.seasons} seasons (carried over ${archive.summary.carriedOver.length}, built ${archive.summary.built.length}, missing ${archive.summary.missing.length})` +
+      `${archive.problems.length ? `; ${archive.problems.join("; ")}` : ""}`,
+  );
   const fplNote = fpl.file?.carriedOver ? `, carried over from ${fpl.file.asOf}` : "";
   console.log(
     `fpl.json: ${fpl.file ? `${fpl.file.players.length} players${fplNote}` : "not written"}` +
@@ -384,6 +396,110 @@ async function statsData(now, { year, rosters, minutes, bootstrap }) {
     }
   }
   return { file: validateStats(file, slugs).length ? null : file, problems };
+}
+
+/**
+ * The archive (data/archive/): completed seasons, built once by scripts/build-archive.mjs and only carried over
+ * here, from files already in public/data/archive (a local build) or from the live site. Nothing is rebuilt unless
+ * ARCHIVE_BUILD=missing is set (a manual pipeline), which builds the seasons that are still absent. A season that
+ * cannot be carried over is listed as missing; it never stops the news deploy.
+ * @param {Date} now
+ */
+async function archiveData(now) {
+  const dir = join(OUT_DIR, "archive");
+  /** @type {any[]} */
+  const files = [];
+  const local = new Set(/** @type {number[]} */ ([]));
+  // Files already on disk win over the live site: a local build (public/data/archive), or season files the owner chose to
+  // commit (archive-data/, built with `node scripts/build-archive.mjs --out=archive-data`).
+  for (const from of [join(ROOT, "archive-data"), dir]) {
+    try {
+      for (const name of await readdir(from)) {
+        if (!/^\d{4}\.json$/.test(name)) continue;
+        const f = JSON.parse(await readFile(join(from, name), "utf8"));
+        if (!validateArchiveSeason(f).length && !local.has(f.year)) {
+          files.push(f);
+          local.add(f.year);
+        }
+      }
+    } catch {
+      // no such folder: carry over from the live site
+    }
+  }
+  const carried = await carryOverArchive({
+    getJson: async (path) => {
+      try {
+        return await fetchJson(`${SITE_URL}data/${path}`);
+      } catch (err) {
+        if (/** @type {any} */ (err)?.status === 404) return null;
+        throw err;
+      }
+    },
+    have: local,
+    validate: validateArchiveSeason,
+    validateIndex: validateArchiveIndex,
+  });
+  files.push(...carried.files);
+  const problems = [...carried.problems];
+  /** @type {number[]} */
+  let built = [];
+  if (process.env.ARCHIVE_BUILD === "missing") {
+    const have = new Set(files.map((f) => f.year));
+    const lastYear = now.getUTCFullYear() - 1;
+    const years = Array.from({ length: lastYear - 2002 + 1 }, (_, i) => 2002 + i).filter((y) => !have.has(y));
+    const made = await buildArchive({
+      years,
+      lastYear,
+      now,
+      getJson: async (url) => {
+        try {
+          return await fetchJson(url);
+        } catch (err) {
+          if (/** @type {any} */ (err)?.status === 404) return null;
+          throw err;
+        }
+      },
+      log: (line) => console.log(`archive build: ${line}`),
+    });
+    for (const f of made.files) {
+      const invalid = validateArchiveSeason(f);
+      if (invalid.length) problems.push(`${f.label} fails its check: ${invalid.slice(0, 2).join("; ")}`);
+      else {
+        files.push(f);
+        built.push(f.year);
+      }
+    }
+    for (const f of made.failed) problems.push(`${f.year}: not built (${f.error})`);
+  }
+  files.sort((a, b) => b.year - a.year);
+  const index = files.length ? buildIndex(files, now) : null;
+  const newest =
+    files
+      .map((f) => f.builtAt)
+      .sort()
+      .at(-1) ?? null;
+  return {
+    files,
+    index,
+    problems,
+    summary: {
+      asOf: newest,
+      seasons: files.length,
+      carriedOver: carried.files.map((f) => f.year).sort(),
+      built: built.sort(),
+      missing: carried.missing.sort(),
+      problems,
+    },
+  };
+}
+
+/** @param {{ files: any[], index: any }} archive */
+async function writeArchive({ files, index }) {
+  if (!index) return;
+  const dir = join(OUT_DIR, "archive");
+  await mkdir(dir, { recursive: true });
+  for (const f of files) await writeFile(join(dir, seasonFile(f.year)), JSON.stringify(f));
+  await writeFile(join(dir, "index.json"), JSON.stringify(index));
 }
 
 /**

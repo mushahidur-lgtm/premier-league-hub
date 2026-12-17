@@ -26,6 +26,7 @@ import { parseAthlete, parseGamelog } from "./player.js";
 import { parseAthleteSeason, parseStats } from "./stats.js";
 import { parseFpl } from "./fpl.js";
 import { parseStatus } from "./status.js";
+import { parseArchiveIndex, parseArchiveSeason } from "./archive.js";
 import { persistentStats, resetDiagnostics } from "./diagnostics.js";
 import { isObj } from "./validate.js";
 import { OUTLETS } from "./sources.js";
@@ -88,6 +89,8 @@ export const SOURCES = {
     detail: "gameweeks, form and leaders, collected by this site's data pipeline",
   },
   status: { name: "This site’s data pipeline", detail: "report of its last run" },
+  archive: { name: "ESPN", detail: "past seasons, built once by this site's data pipeline" },
+  archiveSeason: { name: "ESPN", detail: "past seasons, built once by this site's data pipeline" },
   news: {
     name: Object.values(OUTLETS)
       .map((o) => o.name)
@@ -209,6 +212,18 @@ export const LOADERS = {
     const data = parseFpl(await fetchJSON(dataUrl("fpl.json")));
     return { data, warnings: data.carriedOver ? ["Not refreshed at the last update"] : [] };
   },
+  /** The archive's index. A site that has no archive yet answers 404: an empty index, not an error. */
+  archive: async () => {
+    try {
+      return { data: parseArchiveIndex(await fetchJSON(dataUrl("archive/index.json"))) };
+    } catch (err) {
+      if (/** @type {any} */ (err)?.status === 404)
+        return { data: { generatedAt: new Date(0), clubs: {}, seasons: [] } };
+      throw err;
+    }
+  },
+  /** One completed season. @param {string} year @returns {Promise<LoadResult>} */
+  archiveSeason: async (year) => ({ data: parseArchiveSeason(await fetchJSON(dataUrl(`archive/${year}.json`))) }),
   /** The pipeline's run report, for the data status page. @returns {Promise<LoadResult>} */
   status: async () => ({ data: parseStatus(await fetchJSON(dataUrl("meta.json"))) }),
   /** Gameweeks, fixtures, form and leaders from the data pipeline. @returns {Promise<LoadResult>} */
@@ -263,7 +278,10 @@ export function loaderFor(key) {
     case "stats":
     case "fpl":
     case "status":
+    case "archive":
       return id ? null : LOADERS[kind];
+    case "archiveSeason":
+      return id && /^\d{4}$/.test(id) ? () => LOADERS.archiveSeason(id) : null;
     case "athleteSeason":
       return id && extra && DIGITS.test(id) && DIGITS.test(extra) ? () => LOADERS.athleteSeason(id, extra) : null;
     case "scoreboards": {
@@ -577,7 +595,7 @@ if (typeof window !== "undefined")
  * Kinds never written to localStorage: a month of matches would crowd out everything else, and the data status
  * page must show what the site serves now, not a saved answer.
  */
-const NEVER_SAVED = new Set(["months", "status"]);
+const NEVER_SAVED = new Set(["months", "status", "archive", "archiveSeason"]);
 
 const NEVER_EMPTY = new Set(["standings", "roster", "news", "league"]);
 
