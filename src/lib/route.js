@@ -5,7 +5,7 @@ import { isDayKey } from "./fixtures.js";
  * @typedef {{ name: "home", mode?: "mine" | "league" } | { name: "table" } |{ name: "clubs" } | { name: "status" } | { name: "matches", gw: number | null }
  *   | ({ name: "matches", gw: null } & DateRoute)
  *   | { name: "club", slug: string } | { name: "match", eventId: string }
- *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null }
+ *   | { name: "player", playerId: string } | { name: "compare", a: string | null, b: string | null, mode?: CompareMode, season?: number | null }
  *   | { name: "stats", view: StatsView, season: number | null, clubs: string[], player: string | null,
  *       metric: string | null, per: boolean }
  *   | { name: "archive", season: number | null, view: ArchiveView, club: string | null, vs: string | null }
@@ -16,6 +16,7 @@ import { isDayKey } from "./fixtures.js";
  * @typedef {"all" | "live" | "upcoming" | "awaiting" | "completed" | "postponed"} DayShow
  * @typedef {"all" | "followed" | "pinned"} DayWho
  * @typedef {"table" | "results" | "clubs" | "leaders"} ArchiveView
+ * @typedef {"summary" | "attack" | "passing" | "defending" | "keeping"} CompareMode
  * @typedef {"teams" | "players" | "progression"} StatsView
  * @typedef {"clubs" | "players" | "fixtures" | "stories"} SearchType
  * @typedef {{ view: FplView, pos: string | null, club: string | null,
@@ -40,6 +41,9 @@ export const FPL_VIEWS = [
   "insights",
   "compare",
 ];
+
+/** @type {CompareMode[]} */
+export const COMPARE_MODES = ["summary", "attack", "passing", "defending", "keeping"];
 
 /** @type {ArchiveView[]} */
 export const ARCHIVE_VIEWS = ["table", "results", "clubs", "leaders"];
@@ -108,7 +112,15 @@ export function parseHash(hash) {
   if (parts[0] === "compare" && parts.length === 1) {
     const q = new URLSearchParams(queryPart);
     const id = (/** @type {string | null} */ v) => (v && /^\d+$/.test(v) ? v : null);
-    return { name: "compare", a: id(q.get("a")), b: id(q.get("b")) };
+    const mode = /** @type {CompareMode} */ (COMPARE_MODES.find((m) => m === q.get("mode")) ?? "summary");
+    const year = q.get("season");
+    return {
+      name: "compare",
+      a: id(q.get("a")),
+      b: id(q.get("b")),
+      mode,
+      season: year && YEAR.test(year) ? Number(year) : null,
+    };
   }
   if (parts[0] === "archive" && parts.length === 1) {
     const q = new URLSearchParams(queryPart);
@@ -252,6 +264,8 @@ export function toHash(route) {
       const q = new URLSearchParams();
       if (route.a) q.set("a", route.a);
       if (route.b) q.set("b", route.b);
+      if (route.mode && route.mode !== "summary") q.set("mode", route.mode);
+      if (route.season) q.set("season", String(route.season));
       return q.size ? `#/compare?${q}` : "#/compare";
     }
     case "archive": {

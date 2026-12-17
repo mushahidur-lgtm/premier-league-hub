@@ -220,6 +220,20 @@ describe("browser: statistics", () => {
       minutes: expect.any(Number),
     });
     expect(parseAthleteSeason({})).toBeNull();
+    // Comparison groups: ESPN's names mapped to short keys; a name ESPN doesn't send stays null, a sent 0 stays 0.
+    const season = parseAthleteSeason(
+      espn({
+        minutes: 900,
+        totalPasses: 400,
+        accuratePasses: 300,
+        totalTackles: 0,
+        effectiveTackles: 0,
+        cleanSheet: 3,
+      }),
+    );
+    expect(season).toMatchObject({ minutes: 900, passes: 400, passesAccurate: 300, tackles: 0, cleanSheets: 3 });
+    expect(season.interceptions).toBeNull();
+    expect(season.shotsFaced).toBeNull();
   });
 });
 

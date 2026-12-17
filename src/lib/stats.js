@@ -287,5 +287,25 @@ export function parseAthleteSeason(json) {
     saves: raw.saves ?? null,
     yellowCards: raw.yellowCards ?? null,
     redCards: raw.redCards ?? null,
+    // Added for the comparison's metric groups (Phase 7). ESPN reports 0 for figures it didn't track, so the
+    // comparison (lib/compare.js) decides what a zero means; nothing is decided here.
+    starts: raw.starts ?? null,
+    shotAssists: raw.shotAssists ?? null,
+    passes: raw.totalPasses ?? null,
+    passesAccurate: raw.accuratePasses ?? null,
+    longBalls: raw.totalLongBalls ?? null,
+    longBallsAccurate: raw.accurateLongBalls ?? null,
+    crosses: raw.totalCrosses ?? null,
+    crossesAccurate: raw.accurateCrosses ?? null,
+    tackles: raw.totalTackles ?? null,
+    tacklesWon: raw.effectiveTackles ?? null,
+    interceptions: raw.interceptions ?? null,
+    clearances: raw.totalClearance ?? null,
+    blockedShots: raw.blockedShots ?? null,
+    foulsCommitted: raw.foulsCommitted ?? null,
+    foulsSuffered: raw.foulsSuffered ?? null,
+    goalsConceded: raw.goalsConceded ?? null,
+    cleanSheets: raw.cleanSheet ?? null,
+    shotsFaced: raw.shotsFaced ?? null,
   };
 }

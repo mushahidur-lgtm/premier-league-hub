@@ -15,8 +15,20 @@ describe("routes and titles", () => {
   it("parses and builds player and compare routes, digits only", () => {
     expect(parseHash("#/player/253989")).toEqual({ name: "player", playerId: "253989" });
     expect(parseHash("#/player/abc").name).toBe("not-found");
-    expect(parseHash("#/compare?a=1&b=2")).toEqual({ name: "compare", a: "1", b: "2" });
-    expect(parseHash("#/compare?a=x")).toEqual({ name: "compare", a: null, b: null });
+    expect(parseHash("#/compare?a=1&b=2")).toEqual({
+      name: "compare",
+      a: "1",
+      b: "2",
+      mode: "summary",
+      season: null,
+    });
+    expect(parseHash("#/compare?a=x")).toEqual({ name: "compare", a: null, b: null, mode: "summary", season: null });
+    // Mode and season: only known modes and four-digit years survive; defaults are left out of the address.
+    const full = parseHash("#/compare?a=1&b=2&mode=defending&season=2024");
+    expect(full).toEqual({ name: "compare", a: "1", b: "2", mode: "defending", season: 2024 });
+    expect(toHash(full)).toBe("#/compare?a=1&b=2&mode=defending&season=2024");
+    expect(parseHash("#/compare?a=1&mode=evil&season=20x4")).toMatchObject({ mode: "summary", season: null });
+    expect(toHash({ name: "compare", a: "1", b: "2", mode: "summary", season: null })).toBe("#/compare?a=1&b=2");
     expect(toHash({ name: "compare", a: "1", b: null })).toBe("#/compare?a=1");
     expect(toHash({ name: "compare", a: null, b: null })).toBe("#/compare");
     expect(toHash({ name: "player", playerId: "7" })).toBe("#/player/7");

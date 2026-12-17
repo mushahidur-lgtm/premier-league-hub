@@ -126,7 +126,7 @@ test("offline boot: the saved site opens, says it is offline, and key screens vi
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
   }
-  await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
+  await page.waitForFunction(() => localStorage.getItem("plh-cache-v9") !== null);
   await context.setOffline(true);
   await page.reload();
   await expect(offlineBar(page)).toBeVisible();
@@ -151,7 +151,7 @@ test("a match in play is LIVE online, and its saved copy is never LIVE offline",
   );
   await installed(page, "./#/matches");
   await expect(page.getByText(/^LIVE/).first()).toBeVisible();
-  await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
+  await page.waitForFunction(() => localStorage.getItem("plh-cache-v9") !== null);
   await context.setOffline(true);
   await page.reload();
   await expect(offlineBar(page)).toBeVisible();

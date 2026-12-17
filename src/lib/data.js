@@ -320,8 +320,9 @@ export function loaderFor(key) {
  *   5: matches gained `details` (scorers, red cards); fpl.json rules gained the squad limits (v3).
  *   7: matches gained `bookings` (yellow cards).
  *   8: fpl.json gained `season`, `chips`, the saved free transfer rule and players' goals and assists.
+ *   9: athleteSeason gained passing, defending and goalkeeping figures (Phase 7 comparison).
  */
-export const CACHE_VERSION = 8;
+export const CACHE_VERSION = 9;
 export const CACHE_KEY = `plh-cache-v${CACHE_VERSION}`;
 export const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
 

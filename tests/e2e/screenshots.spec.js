@@ -261,7 +261,7 @@ test.describe("offline", () => {
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await page.locator("section[aria-labelledby=fixtures-heading]").waitFor();
     await settle(page);
-    await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
+    await page.waitForFunction(() => localStorage.getItem("plh-cache-v9") !== null);
     await page.goto("./#/status");
     await page.getByRole("heading", { name: "Offline use and saved copies" }).waitFor();
     await page.getByRole("heading", { name: "Offline use and saved copies" }).scrollIntoViewIfNeeded();
