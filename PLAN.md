@@ -1362,7 +1362,34 @@ the archive page opened on the live site (2015-16 table) with no console errors.
 
 #### Phase 7: comparison (goal 7)
 
-- [ ] Metric groups from one provider per metric, minimum-minutes rule, cross-position warning, season choice
+- [x] Metric groups from one provider per metric, minimum-minutes rule, cross-position warning, season choice
+
+Phase 7 decisions and limits:
+
+- Route `#/compare?a=&b=&mode=summary|attack|passing|defending|keeping&season=<ESPN year>`, parsed in `lib/route.js`
+  (unknown mode becomes summary, a non-four-digit season is dropped, defaults are left out of the address). Logic in
+  `lib/compare.js` (pure, unit-tested); the route stays lazy (ComparePage chunk 7.1 KB gzip, main chunk 104.6 KB).
+- One provider per view. The default (summary, current season) is unchanged: ESPN squad statistics with FPL minutes.
+  Every other view uses ESPN's `athleteSeason` statistics for both players, minutes included, never mixed with FPL.
+  `parseAthleteSeason` now also returns passing, defending, goalkeeping and foul figures (cache v9, so every
+  visitor's saved copies are dropped once).
+- Sample rules, shown on the page: per-90 rates need 450 minutes (five full matches; the default view now follows the
+  same rule, profiles keep their 90) and percentages need 20 attempts. Below that the figure is "–".
+- ESPN reports 0 for statistics it did not track. A group whose core figures are all zero for a player with 450+
+  minutes is shown as unavailable ("every one is zero over N minutes"), and a group with no fields at all says ESPN
+  doesn't provide it. Zero `shotsFaced` is treated as not recorded (so no save percentage). This is a heuristic: a
+  real all-zero group over 450 minutes is not expected for tackles, interceptions, clearances and blocks together.
+- Different position groups get a warning on every view; goalkeeping figures are shown for goalkeepers only.
+- Season choice: the current season plus every archived one (2002-03 onward). Only players in a current squad can be
+  picked, and ESPN answers 404 for most older seasons for most current players, which shows as "ESPN has no figures".
+  A past season's top scorer comes from the archive's leaders (only when its own cross-check did not reject them) and
+  is compared with the player's goals when listed. Goals only: the archive has no other player figures.
+- Requests: a non-default view makes two athleteSeason requests (one per player), plus the archive index and, for a
+  past season, one archive season file. No pipeline or CI change.
+- Tests: `tests/unit/compare.test.js`, route and parser cases, `tests/e2e/compare.spec.js` (3 viewports, axe, overflow;
+  synthetic figures built in `tests/e2e/season-fixture.js`). Screenshot `docs/screenshots/compare.png` retaken.
+- Not tested: real ESPN responses beyond a hand probe on 2026-12-17 (Saka 2025 and 2026, Rice 2019, Raya 2025 had the
+  fields used; Raya's `shotsFaced` was 0, hence the rule), a real phone, assistive technology beyond axe.
 
 #### Phase 8: calendar (goal 8)
 

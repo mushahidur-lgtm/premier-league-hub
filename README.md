@@ -114,8 +114,13 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
   (goalkeepers get saves and shots faced); charts of goals, assists, shots and shots on target over the last ten
   league appearances; the match log, with goal involvements marked; and a Fantasy panel where the player is matched to
   FPL with confidence. ESPN's match log has no minutes, so per-match minutes show "–" and aren't charted.
-- **Compare players** (`#/compare?a=<id>&b=<id>`): any two current players (same position suggested first), season
-  totals and per-90 figures with bars from a common baseline, availability, the last five matches and FPL value.
+- **Compare players** (`#/compare?a=<id>&b=<id>&mode=&season=`): any two current players (same position suggested
+  first), with bars from a common baseline. The default summary shows this season's totals and per-90 figures,
+  availability, the last five matches and FPL value. `mode=attack|passing|defending|keeping` and `season=<year>`
+  (the current season and every archived one) switch to ESPN's athlete-season statistics for both players, one
+  provider per figure. Rules: per-90 rates need 450 minutes and percentages 20 attempts, ESPN's zeros for untracked
+  groups show as "–", positions that differ get a warning, goalkeeping is for goalkeepers only, and past seasons are
+  cross-checked against the archive's top scorers. Only players in a current squad can be picked.
 - **Statistics** (`#/stats`), Premier League only, every filter kept in the address:
   - _Teams_: any of 17 season statistics (goals, possession, shots, xG and xGA per match, pass accuracy, clean sheets,
     cards…) across the clubs as a bar chart with a table view, per match or season total, this season or last;
