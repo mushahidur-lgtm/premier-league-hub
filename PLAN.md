@@ -1447,6 +1447,16 @@ Phase 8 evidence and decisions (2026-12-17):
 - Requests: `league` and `fpl` (shared with other pages), one or two ESPN month requests per view. No pipeline or CI
   change; `CACHE_VERSION` unchanged (no parser output changed).
 
+**Deployed 2026-12-17:** `c5887f8` and `05f4e20` pushed to GitLab and GitHub (owner pre-approved once tests passed).
+GitLab pipeline 3214675957 succeeded (`test` 119 s, `pages` 48 s, `smoke` 21 s); live `version.json` read `05f4e20d`;
+`npm run smoke` passed. The live `#/calendar` page loaded with the new nav item, view, range and filter controls (the
+Browser pane again logged one "unknown error fetching the script", not traced to the app). Gate before the push: `npm run
+check` (69 files, 1,217 unit tests), full Playwright suite 363 passed and 137 skipped by design; one run of the PWA
+"offline bar" test timed out under three workers and passed alone on all three viewports. Main chunk 105 KB gzip
+(`CalendarPage` is its own 9 KB lazy chunk).
+
+**Phase 8 outcome:** done. Next recommended: **Phase 9 (integration and release)**.
+
 #### Phase 9: integration and release
 
 - [ ] Spec §5 Phase 9 list and §9 definition of done
