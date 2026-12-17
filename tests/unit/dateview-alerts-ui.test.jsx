@@ -226,7 +226,7 @@ describe("alert choices", () => {
   it("says when the browser has no notifications, or cannot show one from a page", async () => {
     vi.stubGlobal("Notification", undefined);
     open();
-    expect(screen.getByText(/cannot show notifications from a web page/)).toBeTruthy();
+    expect(screen.getByText(/cannot show notifications from this site/)).toBeTruthy();
     press();
     expect(getPrefs().browser).toBe(false);
   });
@@ -238,7 +238,7 @@ describe("alert choices", () => {
     stub("granted", "granted", Throws);
     open();
     press();
-    expect(await screen.findByText(/cannot show notifications from a web page/)).toBeTruthy();
+    expect(await screen.findByText(/cannot show notifications from this site/)).toBeTruthy();
     expect(getPrefs().browser).toBe(false);
   });
 });

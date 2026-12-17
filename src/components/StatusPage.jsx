@@ -2,6 +2,7 @@ import { CircleCheck, CircleHelp, CircleMinus, CircleX, Clock } from "lucide-rea
 import { STALE_AFTER_MS, useSource } from "../lib/data.js";
 import { fmtFull, timeAgo } from "../lib/format.js";
 import { buildStatus, HEALTH_LABEL, overall } from "../lib/status.js";
+import OfflineSettings from "./OfflineSettings.jsx";
 import { Section } from "./ui.jsx";
 
 /** A word and an icon each, so health is never told by colour alone. */
@@ -136,6 +137,7 @@ export default function StatusPage() {
           ))}
         </ul>
       </section>
+      <OfflineSettings />
     </div>
   );
 }

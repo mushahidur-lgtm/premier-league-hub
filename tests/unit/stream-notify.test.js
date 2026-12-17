@@ -181,31 +181,77 @@ describe("choices", () => {
 describe("browser notifications", () => {
   const alert = { title: "t", body: "b", key: "k" };
 
-  it("says unsupported where there is no Notification", () => {
+  it("says unsupported where there is no Notification", async () => {
     vi.stubGlobal("Notification", undefined);
     expect(browserPermission()).toBe("unsupported");
-    expect(showBrowserNotification(alert)).toBe(false);
+    expect(await showBrowserNotification(alert)).toBe(false);
   });
 
-  it.each(["denied", "default"])("shows nothing while permission is %s", (permission) => {
+  it.each(["denied", "default"])("shows nothing while permission is %s", async (permission) => {
     const Ctor = vi.fn();
     Ctor.permission = permission;
     vi.stubGlobal("Notification", Ctor);
-    expect(showBrowserNotification(alert)).toBe(false);
+    expect(await showBrowserNotification(alert)).toBe(false);
     expect(Ctor).not.toHaveBeenCalled();
   });
 
-  it("tags each with its key, and copes with a constructor that throws", () => {
+  it("tags each with its key, and copes with a constructor that throws", async () => {
     const Ctor = vi.fn();
     Ctor.permission = "granted";
     vi.stubGlobal("Notification", Ctor);
-    expect(showBrowserNotification(alert)).toBe(true);
+    expect(await showBrowserNotification(alert)).toBe(true);
     expect(Ctor).toHaveBeenCalledWith("t", { body: "b", tag: "k" });
     const Throws = function () {
       throw new TypeError("Illegal constructor");
     };
     Throws.permission = "granted";
     vi.stubGlobal("Notification", Throws);
-    expect(showBrowserNotification(alert)).toBe(false);
+    expect(await showBrowserNotification(alert)).toBe(false);
+  });
+});
+
+describe("browser notifications through the service worker", () => {
+  const alert = { title: "Arsenal 1–0 Spurs", body: "Goal", key: "k", matchId: "401" };
+  const granted = () => {
+    const Ctor = vi.fn();
+    Ctor.permission = "granted";
+    vi.stubGlobal("Notification", Ctor);
+    return Ctor;
+  };
+
+  it("uses the registration's showNotification, with the match id for the tap, and not the constructor", async () => {
+    const Ctor = granted();
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { serviceWorker: { getRegistration: async () => ({ active: {}, showNotification }) } });
+    expect(await showBrowserNotification(alert)).toBe(true);
+    expect(showNotification).toHaveBeenCalledWith("Arsenal 1–0 Spurs", {
+      body: "Goal",
+      tag: "k",
+      data: { matchId: "401" },
+    });
+    expect(Ctor).not.toHaveBeenCalled();
+  });
+
+  it("works where only the worker can (the constructor throws, as on most phones)", async () => {
+    const Throws = function () {
+      throw new TypeError("Illegal constructor");
+    };
+    Throws.permission = "granted";
+    vi.stubGlobal("Notification", Throws);
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { serviceWorker: { getRegistration: async () => ({ active: {}, showNotification }) } });
+    expect(await showBrowserNotification(alert)).toBe(true);
+  });
+
+  it("falls back to the constructor when there is no active worker or it refuses", async () => {
+    const Ctor = granted();
+    vi.stubGlobal("navigator", { serviceWorker: { getRegistration: async () => ({ active: null }) } });
+    expect(await showBrowserNotification(alert)).toBe(true);
+    const refusing = vi.fn().mockRejectedValue(new Error("no"));
+    vi.stubGlobal("navigator", {
+      serviceWorker: { getRegistration: async () => ({ active: {}, showNotification: refusing }) },
+    });
+    expect(await showBrowserNotification(alert)).toBe(true);
+    expect(Ctor).toHaveBeenCalledTimes(2);
   });
 });

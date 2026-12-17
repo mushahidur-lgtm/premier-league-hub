@@ -147,11 +147,23 @@ export function browserPermission() {
 }
 
 /**
- * Shows a browser notification. False when this browser cannot (most phones throw from the constructor).
- * @param {{ title: string, body: string, key: string }} alert
+ * Shows a browser notification. Through the service worker's registration where there is one: that is the only way
+ * most phones allow (they throw from `new Notification`), and a tap then opens the match (sw.js). Otherwise the
+ * plain constructor, as on a desktop without a worker. False when neither works.
+ * @param {{ title: string, body: string, key: string, matchId?: string }} alert
+ * @returns {Promise<boolean>}
  */
-export function showBrowserNotification({ title, body, key }) {
+export async function showBrowserNotification({ title, body, key, matchId }) {
   if (browserPermission() !== "granted") return false;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.(import.meta.env?.BASE_URL ?? "/");
+    if (reg?.active && typeof reg.showNotification === "function") {
+      await reg.showNotification(title, { body, tag: key, data: { matchId: matchId ?? null } });
+      return true;
+    }
+  } catch {
+    /* fall back to the constructor */
+  }
   try {
     new Notification(title, { body, tag: key });
     return true;

@@ -6,7 +6,7 @@ import { ALERT_TYPES, setPrefs, useAlertPrefs } from "../lib/notify-prefs.js";
 const BLOCKED =
   "This browser has blocked notifications for this site. You can allow them in its site settings; alerts on the page still work.";
 const UNSUPPORTED =
-  "This browser cannot show notifications from a web page (most phones cannot yet). Alerts on the page still work.";
+  "This browser cannot show notifications from this site. On a phone, install the site first (Add to Home Screen) and open it from there; alerts on the page still work.";
 
 function Check({ checked, onChange, children }) {
   return (
@@ -39,7 +39,7 @@ export function AlertSettings() {
     if (answer === "unsupported") return setMessage(UNSUPPORTED);
     if (answer !== "granted") return setMessage("No permission was given, so browser notifications stay off.");
     // The only way to know the browser can show one from a page is to show one.
-    const works = showBrowserNotification({
+    const works = await showBrowserNotification({
       title: "Alerts are on",
       body: "Followed and pinned matches, while this site is open.",
       key: "plh-alerts-on",

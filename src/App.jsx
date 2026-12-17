@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Monitor, Moon, RefreshCw, Search, Star, Sun } from "lucide-react";
+import { Monitor, Moon, RefreshCw, Search, Star, Sun, WifiOff } from "lucide-react";
 import { CLUBS, clubBySlug } from "./config/clubs.js";
 import { SITE_NAME } from "./config/site.js";
 import { accentVars } from "./lib/accent.js";
@@ -11,6 +11,8 @@ import { useFollows } from "./lib/follows.js";
 import { useTheme } from "./lib/theme.js";
 import { useAlertPrefs } from "./lib/notify-prefs.js";
 import { useNewVersion } from "./lib/version.js";
+import { resetConnection, useConnection } from "./lib/online.js";
+import { applyUpdate, usePwa } from "./lib/pwa.js";
 import { clearSearchFocus, requestSearchFocus, searchFocusPending } from "./lib/intent.js";
 import { titleFor } from "./lib/titles.js";
 import { Board, ErrorBoundary, Skeleton } from "./components/ui.jsx";
@@ -198,22 +200,54 @@ function Header({ route }) {
   );
 }
 
-/** A newer build is live than the one in this tab (see lib/version.js). */
+/**
+ * A newer build is live than the one in this tab (see lib/version.js), or the service worker has one ready. The
+ * button switches to it; nothing is replaced until it is pressed, so a match page is never reloaded unasked.
+ */
 function NewVersion() {
   const newer = useNewVersion();
-  if (!newer) return null;
+  const { updateWaiting } = usePwa();
+  if (!newer && !updateWaiting) return null;
   return (
     <div role="status" className="border-b border-line bg-accent-soft">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
         <p className="font-semibold">A new version of this site is available.</p>
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => applyUpdate() || window.location.reload()}
           className="inline-flex min-h-11 items-center rounded-md bg-accent px-3 font-semibold text-accent-ink"
         >
           Reload
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Shown while the device is offline or our own requests are failing: what is on the page is a saved copy. Coming back
+ * online refreshes every source once (the same refresh as the button); alerts keep their own record of what has been
+ * told, so nothing is announced twice.
+ */
+function OfflineBar() {
+  const connection = useConnection();
+  useEffect(() => {
+    const onOnline = () => {
+      resetConnection();
+      refreshAll();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+  if (connection === "online") return null;
+  return (
+    <div role="status" className="border-b border-line bg-field">
+      <p className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-1.5 text-sm font-semibold">
+        <WifiOff aria-hidden="true" className="size-4 shrink-0" />
+        {connection === "offline"
+          ? "You’re offline. Pages show saved copies, marked with when they were saved. Scores are not live."
+          : "Can’t reach the data providers. Pages show saved copies. Scores are not live."}
+      </p>
     </div>
   );
 }
@@ -338,6 +372,7 @@ export default function App() {
       </a>
       <Header route={route} />
       <NewVersion />
+      <OfflineBar />
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none">
         <ErrorBoundary resetKey={routeKey}>
           <Suspense fallback={<Skeleton label="Loading page…" heading lines={6} />}>

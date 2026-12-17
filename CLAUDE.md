@@ -58,6 +58,11 @@ Before every commit: `npm run check`.
   tests. Never copy its `h.txt` or its dev CORS proxy.
 - No Premier League logo or wordmark. ESPN CDN club crests are fine.
 
+- PWA: `src/sw/sw.js` is a template filled in by `scripts/lib/sw-build.mjs` (from `vite.config.js`) and served at
+  `<BASE>sw.js`; it caches the app shell only (never `data/`, `version.json`, other origins). Cache names start
+  `plh-`, and cleanup deletes only `plh-` caches and `plh-cache-vN` localStorage keys, never other `plh-` keys
+  (preferences). Playwright blocks workers except in `pwa.spec.js`.
+
 ## Rules from the Arsenal Hub review (apply all)
 
 1. Don't call ESPN's `/teams/:id` endpoint (no CORS; its data is already in schedule + standings).

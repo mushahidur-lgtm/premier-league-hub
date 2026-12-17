@@ -46,11 +46,12 @@ export const BROKEN_AFTER_MS = 24 * HOUR;
 
 /**
  * @param {{ expected: string | null, version: any, files: Record<string, any>, now?: number,
- *   since?: number | null }} served `files` holds each data file's parsed JSON, or null when it couldn't be
- *   fetched or parsed; `since` is when this pipeline was created, if in one
+ *   since?: number | null, shell?: { worker: string | null, manifest: any } | null }} served `files` holds each
+ *   data file's parsed JSON, or null when it couldn't be fetched or parsed; `since` is when this pipeline was
+ *   created, if in one; `shell` is the service worker's text and the parsed manifest, when they were fetched
  * @returns {{ errors: string[], warnings: string[] }}
  */
-export function judgeDeploy({ expected, version, files, now = Date.now(), since = null }) {
+export function judgeDeploy({ expected, version, files, now = Date.now(), since = null, shell = null }) {
   /** @type {string[]} */
   const errors = [];
   /** @type {string[]} */
@@ -58,6 +59,8 @@ export function judgeDeploy({ expected, version, files, now = Date.now(), since 
   if (!version?.build) errors.push("version.json is missing or has no build id");
   else if (expected && version.build !== expected)
     errors.push(`the live build is ${version.build}, not this commit (${expected})`);
+
+  if (shell) errors.push(...judgeShell(shell, version?.build ?? expected));
 
   const meta = files["meta.json"];
   for (const [name, list] of Object.entries(DATA_FILES)) {
@@ -97,4 +100,22 @@ export function judgeDeploy({ expected, version, files, now = Date.now(), since 
     if (since != null && at < since) warnings.push("the data being served is older than this pipeline");
   }
   return { errors, warnings };
+}
+
+/**
+ * The installable side of a deploy: sw.js is served and carries this build's id (a worker from another build would
+ * keep an old app shell), and the manifest names the site and its icons.
+ * @param {{ worker: string | null, manifest: any }} shell @param {string | null | undefined} build
+ */
+export function judgeShell({ worker, manifest }, build) {
+  /** @type {string[]} */
+  const errors = [];
+  if (!worker) errors.push("sw.js is missing: the site cannot work offline");
+  else if (build && !worker.includes(JSON.stringify(build)))
+    errors.push("sw.js is from a different build than version.json");
+  const sizes = new Set((manifest?.icons ?? []).map((/** @type {any} */ i) => i?.sizes));
+  if (!manifest || typeof manifest !== "object") errors.push("manifest.json is missing or not JSON");
+  else if (!manifest.name || !manifest.start_url || !sizes.has("192x192") || !sizes.has("512x512"))
+    errors.push("manifest.json lacks a name, a start_url or the 192 and 512 px icons");
+  return errors;
 }

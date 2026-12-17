@@ -17,6 +17,7 @@
 import { FetchError } from "./errors.js";
 import { LruCache } from "./cache.js";
 import { getDiagnostics, recordAttempt, resetDiagnostics } from "./diagnostics.js";
+import { noteNetwork } from "./online.js";
 
 /** Longest a single logical request may take, retry included. */
 export const OVERALL_TIMEOUT_MS = 8000;
@@ -131,6 +132,7 @@ async function attempt(url, { host, timeoutMs, as }) {
     if (!res.ok) throw new FetchError(`HTTP ${res.status}`, "http", { status: res.status, host });
     const body = as === "text" ? await res.text() : await res.json();
     recordAttempt(id, { ok: true, ms: Date.now() - t0 });
+    noteNetwork(true);
     return body;
   } catch (raw) {
     /** @type {FetchError} */
@@ -142,6 +144,9 @@ async function attempt(url, { host, timeoutMs, as }) {
     // TypeError: Failed to fetch -> offline, DNS, or blocked by CORS
     else err = new FetchError("Network error or blocked by CORS", "network", { host });
     recordAttempt(id, { ok: false, kind: err.kind, status: err.status, ms: Date.now() - t0, message: err.message });
+    // An HTTP answer (even a 404 or 429) proves the connection works; only no answer at all counts against it.
+    if (err.kind === "network" || err.kind === "timeout") noteNetwork(false);
+    else if (err.kind === "http" || err.kind === "ratelimit") noteNetwork(true);
     throw err;
   } finally {
     clearTimeout(timer);

@@ -1151,9 +1151,10 @@ and the saved-transfer rule.
 
 - [x] `#/status` from `meta.json` and each file's `asOf`/`carriedOver`/`missing`; no error strings or URLs
 - [x] Schema checks for new fields; degraded versus broken in `smoke.mjs`
-- [x] Scheduled-run check: owner approved 2026-12-16; the two `when: never` lines are removed from the `smoke` job (committed, not pushed; schedule itself unchanged)
+- [x] Scheduled-run check: owner approved 2026-12-16; the two `when: never` lines are removed from the `smoke` job (committed as `d071f0c`; schedule itself unchanged)
 
-**Built 2026-12-16:** committed, not pushed or deployed.
+**Deployed 2026-12-16:** `5d44d76`, `67080a6` and `d071f0c` pushed to GitLab and GitHub with the owner's approval; GitLab
+pipeline 3210702357 succeeded (its smoke job included); live `version.json` read `d071f0ca` and `npm run smoke` passed.
 
 - Evidence: `npm run check` passes (60 files / 1038 unit tests, was 58 / 1009); full `npx playwright test --workers=3` 278 passed, 94 skipped by design, 0 failed; `#/status` is in the 375 to 1440 px sweep with axe (light at 1440, dark at 375). `node scripts/fetch-data.mjs` passed the new checks on live data (57/57 feeds, `gaps` 0), and `npm run smoke` passed against the live site.
 - Decisions: the page reads `meta.json` only, which the same run fills with every file's `asOf`, `missing` and
@@ -1195,9 +1196,58 @@ refresh shows on `#/status` as "Delayed", and the next push's smoke job checks t
 
 #### Phase 5: PWA (goal 5)
 
-- [ ] Manifest and own icons (192, 512, maskable); small hand-written worker; `version.json` never cached
-- [ ] Offline and saved-copy labels; a saved score never shows as LIVE; clear caches without clearing preferences
-- [ ] Finish mobile notifications
+- [x] Manifest and own icons (192, 512, maskable); small hand-written worker; `version.json` never cached
+- [x] Offline and saved-copy labels; a saved score never shows as LIVE; clear caches without clearing preferences
+- [x] Finish mobile notifications
+
+**Built 2026-12-16:** committed, not pushed or deployed. Real phones and a real GitLab Pages deploy not tested.
+
+- Evidence: `npm run check` passes (62 files / 1097 unit tests, was 60 / 1038); full `npx playwright test --workers=3`
+  292 passed, 107 skipped by design, 0 failed; `tests/e2e/pwa.spec.js` runs the worker's lifecycle in Chromium (first
+  install, update, offline boot, cleared copies, no worker support) with axe at 375, 768 and 1280 px (offline bar in
+  light and dark). Main chunk 102.08 KB gzip (was 100.12); `sw.js` is its own file, 8 KB (3 KB gzipped).
+- Decisions: the worker keeps the **shell only** (page, every script and stylesheet of the build, latin fonts, manifest,
+  192 px icon, about 34 files). Data files, `version.json`, `sw.js`, ESPN requests and crests pass through untouched:
+  a worker-cached `league.json` or scoreboard would look fresh to `loadSource` (`savedAt` = now, `fresh` true) and
+  remove the "saved copy" label; the app's own last-good copies in `plh-cache-v8` already do that job, with their
+  real time. Crests are not cached (unbounded and opaque cross-origin), so offline they show as empty boxes.
+  Navigations are network first (`no-cache`, 5 s), then the saved page. Install fetches with `cache: "reload"` and
+  fails if the page names another entry script than this build's (a deploy mid-install). A new build waits; Reload in
+  the "new version" bar posts SKIP_WAITING (no automatic skipWaiting, so no refresh mid-match). `register` uses
+  `updateViaCache: "none"`. `caches.match` uses `ignoreVary`: files are saved by address, the browser's request
+  carries Accept-Encoding, and without it every lookup missed (found in the first offline test).
+- Saved scores: `useSource` returns live-kind data (scoreboard, scoreboards, schedule, summary, months) from a saved
+  copy, or after a failed refresh, with ESPN's "in" changed to "pre" (`unliveData`). So the LIVE pill, "Live now",
+  the live count, polling and alerts all stop treating it as in play without touching each component. The match then
+  reads as awaiting a result and the section says "saved copy from <time>". Live data returns the moment a fetch works.
+- Offline state: `navigator.onLine` plus the network layer's own results (`lib/online.js`: two network failures in a
+  row with no success means "unreachable"). A bar under the header, "· saved copy" on every source line, an offline
+  wording on the error box (and its "Try again" disabled), `online` triggers one `refreshAll()`. Alerts keep their
+  persisted keys, so reconnecting announces nothing twice.
+- Clear saved copies (on `#/status`, "Offline use and saved copies"): deletes Cache Storage names starting `plh-` and
+  `plh-cache-v<N>` keys only, then asks the running worker to save the shell again (registering the same file again
+  does nothing: found in the first e2e run). Unit test seeds the eight preference keys plus theme, pins and alerts and
+  asserts every one survives. Disabled offline, so the site cannot strand itself without a shell.
+- Notifications: `showBrowserNotification` is now async and prefers `registration.showNotification` (data carries the
+  match id; the worker's `notificationclick` focuses an open tab or opens `#/match/<id>`, digits only), falling back
+  to `new Notification`. Still foreground-only: no push service, so nothing arrives with the site closed. iOS needs
+  the site added to the Home Screen first (the text says so).
+- Install: a button only after `beforeinstallprompt`; otherwise browser-specific steps (iOS gets the Share steps);
+  nothing when already standalone.
+- Smoke: `judgeShell` checks `sw.js` is served with the live build id and the manifest has a name, `start_url` and
+  192 and 512 px icons (an error otherwise).
+- Playwright: `serviceWorkers: "block"` in the config for every other spec (a worker would answer requests
+  `page.route` mocks); only `pwa.spec.js` allows them. Playwright's routes cannot intercept a worker's own script
+  fetch (tried `context.route`, with and without `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS`), so the "new
+  release" test serves the site through a second local server that changes `sw.js`'s build id.
+- Requests: one `sw.js` check per page load (browser, uncached) and per hourly return to the tab; install fetches the
+  shell once per build (about 34 files; 300 KB gzipped). No new request from the pages. CI: no change.
+- Not checked: a real phone (install, Home Screen, iOS notifications, a notification tap); `showNotification` in
+  headless Chromium (permission is always denied there, so only unit tests cover it); a Pages deploy (`max-age=600`
+  on `sw.js` is bypassed by `updateViaCache: "none"` and the 24 hour browser rule, not measured); the CDN's
+  response to `Vary`; the smoke job against a deployed worker.
+- Left: the hourly `reg.update()` is the only update trigger besides navigation; no "last updated" indicator for the
+  shell itself.
 
 #### Phase 6: archive (goal 6)
 

@@ -16,7 +16,7 @@
  * Browser requests only go to CORS-enabled ESPN endpoints (schedule, standings, roster, scoreboard,
  * summary; never /teams/:id) and to this site's own data/*.json, written by the data pipeline.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FetchError } from "./errors.js";
 import { clearMemo, fetchJSON, getNetDiagnostics } from "./net.js";
 import { parseMonths, parseRoster, parseSchedules, parseStandings, parseSummary } from "./parsers.js";
@@ -305,7 +305,7 @@ export function loaderFor(key) {
  */
 export const CACHE_VERSION = 8;
 export const CACHE_KEY = `plh-cache-v${CACHE_VERSION}`;
-const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
+export const ANY_CACHE_VERSION = /^plh-cache-v\d+$/;
 
 const MIN = 60e3;
 const DAY = 86400e3;
@@ -581,6 +581,29 @@ const NEVER_SAVED = new Set(["months", "status"]);
 
 const NEVER_EMPTY = new Set(["standings", "roster", "news", "league"]);
 
+/** Kinds whose data says which matches are in play. */
+const LIVE_KINDS = new Set(["scoreboard", "scoreboards", "schedule", "summary", "months"]);
+
+/**
+ * A copy of `data` in which no match is in play: ESPN's "in" becomes "pre". A saved answer is only a record of how
+ * things stood, so it may keep its score but must not be shown as live (the live mark, "Live now", the live count,
+ * polling and alerts all key off "in"). Dates and other non-plain values are shared, not copied.
+ * @template T
+ * @param {T} data
+ * @returns {T}
+ */
+export function unliveData(data) {
+  /** @param {any} v @returns {any} */
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v === null || typeof v !== "object" || Object.getPrototypeOf(v) !== Object.prototype) return v;
+    const out = /** @type {Record<string, any>} */ ({});
+    for (const [k, x] of Object.entries(v)) out[k] = k === "state" && x === "in" ? "pre" : walk(x);
+    return out;
+  };
+  return walk(data);
+}
+
 /** @type {Map<string, { token: number, promise: Promise<LoadResult & { savedAt: Date, fromCache?: boolean }> }>} */
 const flights = new Map();
 /** @type {Map<string, number>} */
@@ -750,14 +773,20 @@ export function useSource(key, { isEmpty = isEmptyData } = {}) {
   }, [epoch, load]);
 
   const reload = useCallback(() => load(true), [load]);
-  const hasData = state.data != null;
-  const empty = hasData && isEmpty(state.data);
-  const asOf = key ? asOfOf(key, state.data, state.savedAt) : null;
+  // A saved copy (or the last answer before a failed refresh) of live data must never show a match as in play.
+  const saved = state.data != null && (!state.fresh || state.status === "error");
+  const shown = useMemo(
+    () => (saved && key && LIVE_KINDS.has(kindOf(key)) ? unliveData(state.data) : state.data),
+    [saved, key, state.data],
+  );
+  const hasData = shown != null;
+  const empty = hasData && isEmpty(shown);
+  const asOf = key ? asOfOf(key, shown, state.savedAt) : null;
   const limit = key ? STALE_AFTER_MS[kindOf(key)] : undefined;
   const tooOld = limit != null && asOf != null && Date.now() - asOf.getTime() > limit;
   return {
     status: state.status === "ok" && empty ? "empty" : state.status,
-    data: state.data,
+    data: shown,
     error: state.error,
     warnings: state.warnings,
     savedAt: state.savedAt,

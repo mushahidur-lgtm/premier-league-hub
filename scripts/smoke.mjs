@@ -28,6 +28,19 @@ async function getJson(path) {
   }
 }
 
+/** @param {string} path */
+async function getText(path) {
+  try {
+    const res = await fetch(`${SITE_URL}${path}?smoke=${Date.now()}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    return res.ok ? await res.text() : null;
+  } catch {
+    return null;
+  }
+}
+
 const served = async () => ({
   version: await getJson("version.json"),
   meta: since ? await getJson("data/meta.json") : null,
@@ -46,7 +59,8 @@ const { version } = first;
 const files = Object.fromEntries(
   await Promise.all(Object.keys(DATA_FILES).map(async (name) => [name, await getJson(`data/${name}`)])),
 );
-const { errors, warnings } = judgeDeploy({ expected, version, files, since });
+const shell = { worker: await getText("sw.js"), manifest: await getJson("manifest.json") };
+const { errors, warnings } = judgeDeploy({ expected, version, files, since, shell });
 
 console.log(`Checked ${SITE_URL} (build ${version?.build ?? "unknown"})`);
 for (const w of warnings) console.log(`WARNING: ${w}`);

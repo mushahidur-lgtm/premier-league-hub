@@ -74,7 +74,7 @@ export default function Alerts({ quiet = false }) {
     const silent = (a) => (quiet === true || quiet === a.matchId) && (a.type === "goal" || a.type === "fulltime");
     const say = due.filter((a) => !silent(a));
     if (say.length) setSpoken(say.map((a) => a.body).join(" "));
-    if (prefs.browser) due.forEach(showBrowserNotification);
+    if (prefs.browser) due.forEach((a) => showBrowserNotification(a));
     // Only new data is a new look: changing a choice or a pin must not replay anything.
   }, [matches, fresh, at]); // eslint-disable-line react-hooks/exhaustive-deps
 

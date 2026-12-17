@@ -44,6 +44,8 @@ live from ESPN's CDN. The injury story in the squad shot is the made-up fixture 
 | ![Transfers and contracts](docs/screenshots/transfers.png)      | ![Position by gameweek on a phone](docs/screenshots/progression-mobile.png)   |
 | **Data status**                                                 | **Data status at 375 px**                                                     |
 | ![Data status](docs/screenshots/data-status.png)                | ![Data status at 375 px](docs/screenshots/data-status-mobile.png)             |
+| **Offline use and saved copies**                                | **Offline at 375 px**                                                         |
+| ![Offline settings](docs/screenshots/offline-settings.png)      | ![Home while offline](docs/screenshots/offline-home-mobile.png)               |
 
 ## What's on it
 
@@ -160,6 +162,20 @@ counts, and which pages use it. It reads one file, `meta.json`, and takes only n
 feed address or error message reaches the page. ESPN data the browser fetches itself is listed without a status.
 For developers, `plhDiagnostics()` in the console shows request, cache and failure counters, and
 `plhDiagnostics.reset()` clears the provider and saved-copy counters.
+
+**Installable and offline** (Phase 5). The site has a web app manifest (own icons: a pitch's centre circle on the
+site's green; 192, 512 and maskable 512 px, drawn by `scripts/make-icons.mjs`, no league or club mark) and a small
+hand-written service worker, `src/sw/sw.js`, built to `<base>sw.js` with the build id and file list filled in. It
+keeps the app shell (page, scripts, styles, latin fonts, manifest, one icon) so the site opens offline, and nothing
+else: data files, `version.json`, ESPN requests and crests pass straight through, so a saved answer is never mistaken
+for a fresh one. A new build installs in the background and waits; the "new version" bar's Reload button switches to it,
+so a match page is never replaced unasked. Offline, a bar says so, every section is labelled "saved copy" with when it
+was saved, and a saved score is never drawn as live (an in-play match from a saved copy loses its LIVE state). On
+**Data status** you can install the site (a button where the browser offers one, steps where it does not) and clear the
+saved copies: that removes only Cache Storage entries named `plh-*` and the saved provider answers, never your club,
+follows, pins, alerts, theme or Fantasy data. Mobile notifications use the worker's `showNotification`; a tap opens
+the match. On iPhone this needs the site added to the Home Screen first. With no service worker support the site is
+an ordinary website.
 
 ## Commands
 
@@ -288,6 +304,14 @@ the real use is lower: 183 budgeted scheduled minutes plus, say, 30 pushes × 3 
   bot: GitLab is the primary repository and the GitHub mirror only receives pushes.
 
 ## Architecture decisions
+
+- **The worker saves the shell only.** A cached `league.json` or scoreboard handed back by a worker would look like a
+  fresh network answer to the app, which then drops its "saved copy" labels. So data, `version.json` and every other
+  origin go straight to the network, and the app's own last-good copies (labelled, with their time) are what show
+  offline. `data/meta.json` and `version.json` can never be cached, or the status page and the new-version bar
+  would lie. A shared origin (every `mushahidur.gitlab.io` project) means every cache is named `plh-*` and cleanup
+  only deletes those. Verified in a real browser: first install, update, offline boot, cleared copies, no support
+  (`tests/e2e/pwa.spec.js`), plus the worker file itself against a fake scope (`tests/unit/sw.test.js`).
 
 - **Two loud elements.** A charcoal scoreboard slab (`.board` in `index.css`, the same in both themes, re-pointing the
   colour tokens so anything inside stays AA) and the turf pitch (`components/Pitch.jsx`, used by line-ups and the

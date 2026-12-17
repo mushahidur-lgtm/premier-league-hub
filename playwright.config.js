@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/premier-league-hub/`,
     trace: "retain-on-failure",
+    // A registered worker would answer requests itself, past the fixtures `page.route` serves. Only pwa.spec.js turns
+    // workers on (with `context.route`, which does see a worker's requests).
+    serviceWorkers: "block",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } } },

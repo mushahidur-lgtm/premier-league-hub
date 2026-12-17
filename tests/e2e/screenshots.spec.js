@@ -234,3 +234,30 @@ test("data status", async ({ page }, info) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.screenshot({ path: `${OUT}/data-status-mobile.png` });
 });
+
+test.describe("offline", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("offline and saved copies", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "desktop");
+    await page.goto("./");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.locator("section[aria-labelledby=fixtures-heading]").waitFor();
+    await settle(page);
+    await page.waitForFunction(() => localStorage.getItem("plh-cache-v8") !== null);
+    await page.goto("./#/status");
+    await page.getByRole("heading", { name: "Offline use and saved copies" }).waitFor();
+    await page.getByRole("heading", { name: "Offline use and saved copies" }).scrollIntoViewIfNeeded();
+    await page.locator("section[aria-labelledby=offline-heading]").screenshot({ path: `${OUT}/offline-settings.png` });
+    await page.goto("./");
+    await settle(page);
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByText("You’re offline.").waitFor();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/offline-home-mobile.png` });
+    await context.setOffline(false);
+  });
+});

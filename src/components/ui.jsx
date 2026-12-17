@@ -5,6 +5,7 @@ import { clubByEspnId, clubBySlug } from "../config/clubs.js";
 import { sizedCrest } from "../lib/crest.js";
 import { fmtFull, timeAgo } from "../lib/format.js";
 import { isChunkError } from "../lib/lazy.js";
+import { useConnection } from "../lib/online.js";
 import { buildStories } from "../lib/news.js";
 import { toHash } from "../lib/route.js";
 
@@ -16,6 +17,7 @@ export const btnAccent =
 
 /** "ESPN club schedule · updated 3m ago", with the exact time on hover and for screen readers. */
 export function SourceLine({ state }) {
+  const connection = useConnection();
   if (!state.source) return null;
   const at = state.asOf;
   return (
@@ -29,7 +31,8 @@ export function SourceLine({ state }) {
           </time>
         </>
       )}
-      {state.status === "refreshing" && " · checking for updates…"}
+      {connection !== "online" && " · saved copy"}
+      {state.status === "refreshing" && connection === "online" && " · checking for updates…"}
     </p>
   );
 }
@@ -74,6 +77,7 @@ export function Section({
   className = "",
 }) {
   const hasData = state.data != null;
+  const connection = useConnection();
   return (
     <section aria-labelledby={id} className={`min-w-0 ${className}`}>
       <div className={hideTitle ? "sr-only" : "mb-3 flex items-end justify-between gap-3"}>
@@ -84,20 +88,39 @@ export function Section({
       </div>
       {!hasData && (state.status === "loading" || state.status === "idle") && <Skeleton lines={4} />}
       {state.status === "error" && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-loss/40 bg-surface p-3">
+        <div
+          role={connection === "offline" ? "status" : "alert"}
+          className="flex flex-wrap items-center gap-3 rounded-md border border-loss/40 bg-surface p-3"
+        >
           <TriangleAlert aria-hidden="true" className="size-5 shrink-0 text-loss" />
           <p className="min-w-0 flex-1">
-            {hasData ? "Couldn’t refresh; showing the last saved copy." : "Couldn’t load this section."}{" "}
+            {hasData
+              ? `${connection === "offline" ? "Offline: showing a saved copy" : "Couldn’t refresh; showing the saved copy"}${
+                  state.asOf ? ` from ${fmtFull(state.asOf)}` : ""
+                }. Nothing here is live.`
+              : "Couldn’t load this section."}{" "}
             <span className="text-muted">({state.error})</span>
           </p>
-          <button type="button" className={btn} onClick={() => state.reload()}>
+          <button
+            type="button"
+            className={`${btn} disabled:opacity-60`}
+            disabled={connection === "offline"}
+            title={connection === "offline" ? "Needs a connection" : undefined}
+            onClick={() => state.reload()}
+          >
             <RefreshCw aria-hidden="true" className="size-4" /> Try again
           </button>
         </div>
       )}
       {hasData && state.stale && state.status !== "error" && (
         <p className="mb-2 text-sm font-semibold text-warn">
-          {state.status === "refreshing" ? "Saved copy from an earlier visit; updating…" : "This may be out of date."}
+          {connection !== "online"
+            ? `${connection === "offline" ? "Offline" : "Can’t reach the data"}: showing a saved copy${
+                state.asOf ? ` from ${fmtFull(state.asOf)}` : ""
+              }. Nothing here is live.`
+            : state.status === "refreshing"
+              ? "Saved copy from an earlier visit; updating…"
+              : "This may be out of date."}
         </p>
       )}
       {hasData && state.empty && (

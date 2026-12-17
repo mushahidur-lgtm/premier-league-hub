@@ -78,3 +78,32 @@ describe("post-deploy smoke check", () => {
     expect(judge(good(), { since: RUN - 1 }).warnings).toEqual([]);
   });
 });
+
+describe("post-deploy smoke check: the installable shell", () => {
+  const manifest = {
+    name: "x",
+    start_url: "./",
+    icons: [{ sizes: "192x192" }, { sizes: "512x512" }],
+  };
+  const withShell = (shell) =>
+    judgeDeploy({ expected: "abc", version: { build: "abc" }, files: good(), now: RUN + HOUR, shell });
+
+  it("passes a worker of this build and a complete manifest", () => {
+    expect(withShell({ worker: 'const BUILD = "abc";', manifest })).toEqual({ errors: [], warnings: [] });
+  });
+  it("fails a missing worker, a worker from another build, and an incomplete manifest", () => {
+    expect(withShell({ worker: null, manifest }).errors).toEqual(["sw.js is missing: the site cannot work offline"]);
+    expect(withShell({ worker: 'const BUILD = "old";', manifest }).errors).toEqual([
+      "sw.js is from a different build than version.json",
+    ]);
+    expect(withShell({ worker: 'const BUILD = "abc";', manifest: null }).errors[0]).toMatch(
+      /manifest\.json is missing/,
+    );
+    expect(withShell({ worker: 'const BUILD = "abc";', manifest: { name: "x", icons: [] } }).errors[0]).toMatch(
+      /lacks a name/,
+    );
+  });
+  it("is not checked when the caller did not fetch it", () => {
+    expect(judge()).toEqual({ errors: [], warnings: [] });
+  });
+});

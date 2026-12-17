@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Premier League Hub",
+  "short_name": "PL Hub",
+  "description": "Unofficial fan site: live table, fixtures, club pages, news, match centre and Fantasy planning for all 20 clubs.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#15191d",
+  "theme_color": "#15191d",
+  "lang": "en",
+  "categories": ["sports", "news"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
